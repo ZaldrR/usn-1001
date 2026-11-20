@@ -79,6 +79,7 @@ def organizer(request):
             except ValueError as error:
                 return JsonResponse({"error": str(error)}, status=400)
             response = JsonResponse(payload, safe=False, json_dumps_params={"ensure_ascii": False})
+            response["Cache-Control"] = "no-store"
             response["Content-Disposition"] = 'attachment; filename="h07_cases.json"'
             return response
         schedule = [(row, assignments[row.slot_id]) for row in rows]

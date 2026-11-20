@@ -1,4 +1,3 @@
-
 import json
 import os
 import time
@@ -8,7 +7,7 @@ import truststore
 from dotenv import load_dotenv
 from gigachat import GigaChat
 
-from .validators import validate_recommendation
+from .answer import evaluate_answer
 from .prompt import build_prompt
 
 
@@ -23,7 +22,6 @@ CERT_PATH = (
 
 DEFAULT_MODEL = "GigaChat-2-Pro"
 
-load_dotenv(ROOT_DIR / ".env")
 truststore.inject_into_ssl()
 
 
@@ -48,6 +46,7 @@ def get_recommendation(case_data, model=DEFAULT_MODEL):
         "duration_sec": None,
     }
 
+    load_dotenv(os.environ.get("H07_ENV_FILE", ROOT_DIR / ".env"))
     api_key = os.getenv("GIGACHAT_AUTH_KEY")
 
     if not api_key:
@@ -66,7 +65,8 @@ def get_recommendation(case_data, model=DEFAULT_MODEL):
             credentials=api_key,
             scope="GIGACHAT_API_PERS",
             model=model,
-            ca_bundle_file=str(CERT_PATH),
+            ca_bundle_file=os.environ.get("H07_CA_BUNDLE", str(CERT_PATH)),
+            timeout=10.0,
         ) as client:
             response = client.chat(prompt)
 
@@ -85,59 +85,12 @@ def get_recommendation(case_data, model=DEFAULT_MODEL):
 
     try:
         raw_answer = response.choices[0].message.content
-        recommendation = json.loads(raw_answer)
-
-        if not isinstance(recommendation, dict):
-            raise ValueError(
-                "Ответ должен быть JSON-объектом"
-            )
-
-        if "judge_id" not in recommendation:
-            raise ValueError(
-                "В ответе отсутствует judge_id"
-            )
-
-        judge_id = recommendation["judge_id"]
-        reason = recommendation.get("reason", "")
-
-        if judge_id is not None and not isinstance(
-            judge_id, str
-        ):
-            raise ValueError(
-                "judge_id должен быть строкой или null"
-            )
-
-        if not isinstance(reason, str):
-            raise ValueError(
-                "reason должен быть строкой"
-            )
-
-        result["judge_id"] = judge_id
-        result["reason"] = reason
-
-    except (ValueError, TypeError, KeyError, IndexError) as error:
+    except (AttributeError, IndexError, TypeError):
         result["status"] = "format_error"
-        result["errors"] = [str(error)]
+        result["errors"] = ["В ответе GigaChat отсутствует сообщение"]
         return result
 
-    try:
-        errors = validate_recommendation(
-            case_data,
-            recommendation
-        )
-
-    except (KeyError, TypeError, ValueError) as error:
-        result["status"] = "validation_error"
-        result["errors"] = [str(error)]
-        return result
-
-    if errors:
-        result["status"] = "invalid_recommendation"
-        result["errors"] = errors
-    else:
-        result["status"] = "passed"
-
-    return result
+    return evaluate_answer(case_data, raw_answer, result)
 
 
 if __name__ == "__main__":

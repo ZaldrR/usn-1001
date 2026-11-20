@@ -46,7 +46,7 @@ def h07_payload(
     rows: list[SlotAvailability],
     assignments: dict[str, list[str]],
     ratings: dict[str, float],
-) -> dict | list[dict]:
+) -> list[dict]:
     """Представляет оставшиеся дефициты без персональных данных."""
     judges = sorted(set().union(*(_available(row) for row in rows)))
     judge_ids = {email: f"J{index:02d}" for index, email in enumerate(judges, 1)}
@@ -80,7 +80,7 @@ def h07_payload(
             }
             candidates.append({
                 "id": judge_ids[email],
-                "available": email in available and not any(_overlap(row, other) for other in occupied[email]),
+                "available": email in available,
                 "rating": ratings.get(email),
                 "busy_slots": sorted(busy_slots),
             })
@@ -96,4 +96,4 @@ def h07_payload(
             },
             "candidates": candidates,
         })
-    return cases[0] if len(cases) == 1 else cases
+    return cases
