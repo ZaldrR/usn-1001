@@ -21,6 +21,7 @@ class JudgeSlot:
     start: datetime  # UTC
     end: datetime
     required_judges: int  # сколько судей нужно в слоте (задаёт организатор)
+    match_id: str | None = None
 
 
 @dataclass

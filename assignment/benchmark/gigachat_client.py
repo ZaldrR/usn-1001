@@ -25,7 +25,7 @@ DEFAULT_MODEL = "GigaChat-2-Pro"
 truststore.inject_into_ssl()
 
 
-def get_recommendation(case_data, model=DEFAULT_MODEL):
+def get_recommendation(case_data, model=DEFAULT_MODEL, *, include_raw=False):
     """
     Получает и проверяет рекомендацию GigaChat.
 
@@ -90,7 +90,9 @@ def get_recommendation(case_data, model=DEFAULT_MODEL):
         result["errors"] = ["В ответе GigaChat отсутствует сообщение"]
         return result
 
-    return evaluate_answer(case_data, raw_answer, result)
+    if include_raw:
+        result["raw_answer"] = raw_answer
+    return evaluate_answer(case_data, raw_answer, result, allow_json_fence=True)
 
 
 if __name__ == "__main__":

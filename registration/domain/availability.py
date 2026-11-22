@@ -14,6 +14,7 @@ class SlotAvailability:
     available: int
     judges: list[str]  # e-mail или обезличенный ID
     problem: bool  # судей меньше, чем нужно
+    match_id: str | None = None
 
 
 def judge_availability(c: Competition, regs: list[RegistrationData]) -> list[SlotAvailability]:
@@ -24,5 +25,6 @@ def judge_availability(c: Competition, regs: list[RegistrationData]) -> list[Slo
         rows.append(SlotAvailability(
             slot_id=s.id, start=s.start, end=s.end, required=s.required_judges,
             available=len(who), judges=who, problem=len(who) < s.required_judges,
+            match_id=s.match_id,
         ))
     return rows

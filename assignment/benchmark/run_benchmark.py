@@ -1,38 +1,37 @@
 
+import argparse
 import csv
 import hashlib
 import json
 import os
 import time
+from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
-
-import truststore
-from dotenv import load_dotenv
-from gigachat import GigaChat
-
-try:
-    from .validators import validate_recommendation
-    from .prompt import PROMPT_TEMPLATE, PROMPT_VERSION, build_prompt
-except ImportError:
-    from validators import validate_recommendation
-    from prompt import PROMPT_TEMPLATE, PROMPT_VERSION, build_prompt
+from urllib.request import Request, urlopen
 
 
-# SSL
-truststore.inject_into_ssl()
+from assignment.benchmark.answer import evaluate_answer
+from assignment.benchmark.prompt import PROMPT_VERSION, build_prompt
 
-# Пути
-ROOT_DIR = Path(__file__).resolve().parents[2]
+
 BENCHMARK_DIR = Path(__file__).resolve().parent
+ROOT_DIR = BENCHMARK_DIR.parents[1]
 RESULTS_DIR = BENCHMARK_DIR / "results"
 
-load_dotenv(ROOT_DIR / ".env")
 
-API_KEY = os.getenv("GIGACHAT_AUTH_KEY")
-
-if not API_KEY:
-    raise RuntimeError("GIGACHAT_AUTH_KEY не найден")
+def compatible_chat(endpoint, key, model, prompt):
+    request = Request(
+        endpoint,
+        data=json.dumps({
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+        }).encode("utf-8"),
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+    )
+    with urlopen(request, timeout=60) as response:
+        payload = json.load(response)
+    return payload["choices"][0]["message"]["content"]
 
 
 # ==========================================
@@ -56,19 +55,21 @@ SELECTED_CASES = None
 # ПРОВЕРКА ОДНОГО СЛУЧАЯ
 # ==========================================
 
-def run_case(client, case_path, model_name, repeat):
+def run_case(chat, case_path, model_name, repeat):
     with case_path.open(
         "r", encoding="utf-8"
     ) as file:
         case_data = json.load(file)
 
+    expected = case_data.pop("expected", None)
+    prompt = build_prompt(case_data)
     result = {
         "case_id": case_data["case_id"],
         "model": model_name,
         "repeat": repeat,
         "prompt_version": PROMPT_VERSION,
         "prompt_hash": hashlib.sha256(
-            PROMPT_TEMPLATE.encode("utf-8")
+            prompt.encode("utf-8")
         ).hexdigest(),
         "judge_id": None,
         "reason": "",
@@ -82,9 +83,7 @@ def run_case(client, case_path, model_name, repeat):
     start = time.perf_counter()
 
     try:
-        response = client.chat(
-            build_prompt(case_data)
-        )
+        raw_answer = chat(prompt)
 
         result["duration_sec"] = round(
             time.perf_counter() - start, 3
@@ -96,54 +95,12 @@ def run_case(client, case_path, model_name, repeat):
 
         return result
 
-    raw_answer = response.choices[0].message.content
-
     result["raw_answer"] = raw_answer
-
-    try:
-        recommendation = json.loads(raw_answer)
-
-        if not isinstance(recommendation, dict):
-            raise ValueError(
-                "Ответ не является JSON-объектом"
-            )
-
-        if "judge_id" not in recommendation:
-            raise ValueError(
-                "Отсутствует поле judge_id"
-            )
-
-    except (json.JSONDecodeError, ValueError) as error:
-        result["status"] = "format_error"
-        result["passed"] = False
-        result["errors"] = str(error)
-
-        return result
-
-    result["judge_id"] = recommendation["judge_id"]
-    result["reason"] = recommendation.get("reason", "")
-
-    try:
-        errors = validate_recommendation(
-            case_data,
-            recommendation
-        )
-
-    except (KeyError, TypeError, ValueError) as error:
-        result["status"] = "validation_error"
-        result["passed"] = False
-        result["errors"] = str(error)
-
-        return result
-
-    if errors:
-        result["status"] = "invalid_recommendation"
-        result["passed"] = False
-        result["errors"] = "; ".join(errors)
-
-    else:
-        result["status"] = "passed"
-        result["passed"] = True
+    evaluate_answer(case_data, raw_answer, result, expected=expected)
+    result["passed"] = result["status"] == "passed"
+    result["errors"] = "; ".join(result["errors"])
+    if expected:
+        result["required_facts"] = " | ".join(expected["facts"])
 
     return result
 
@@ -153,39 +110,61 @@ def run_case(client, case_path, model_name, repeat):
 # ==========================================
 
 def main():
+    parser = argparse.ArgumentParser(description="H-07 benchmark on synthetic cases")
+    parser.add_argument("--model", action="append")
+    parser.add_argument("--endpoint", help="HTTPS chat completions URL for an external provider")
+    parser.add_argument("--key-env", help="Name of the external provider key variable")
+    parser.add_argument("--case", action="append")
+    parser.add_argument("--repeats", type=int, default=REPEATS)
+    args = parser.parse_args()
+    if args.repeats < 1:
+        parser.error("--repeats must be positive")
+    if args.endpoint:
+        if not args.endpoint.startswith("https://") or not args.key_env or not args.model:
+            parser.error("--endpoint requires HTTPS, --key-env and --model")
+        api_key = os.getenv(args.key_env)
+        if not api_key:
+            parser.error(f"Missing {args.key_env}")
+    else:
+        try:
+            import truststore
+            from dotenv import load_dotenv
+            from gigachat import GigaChat
+        except ImportError:
+            parser.error("GigaChat requires gigachat, python-dotenv and truststore")
+        load_dotenv(ROOT_DIR / ".env")
+        api_key = os.getenv("GIGACHAT_AUTH_KEY")
+        if not api_key:
+            parser.error("GIGACHAT_AUTH_KEY is missing")
+        truststore.inject_into_ssl()
+    models = args.model or MODEL_NAMES
+    selected = args.case or SELECTED_CASES
+
     RESULTS_DIR.mkdir(
         parents=True,
         exist_ok=True
     )
 
-    if SELECTED_CASES is None:
-        case_paths = sorted(
-            BENCHMARK_DIR.glob("case_*.json")
-        )
+    available_cases = {path.name: path for path in sorted(BENCHMARK_DIR.glob("case_*.json"))}
+    if selected is None:
+        case_paths = list(available_cases.values())
     else:
-        case_paths = [
-            BENCHMARK_DIR / name
-            for name in SELECTED_CASES
-        ]
-
+        unknown = set(selected) - available_cases.keys()
+        if unknown:
+            parser.error(f"Unknown benchmark cases: {', '.join(sorted(unknown))}")
+        case_paths = [available_cases[name] for name in selected]
     if not case_paths:
-        raise RuntimeError(
-            "Тестовые случаи не найдены"
-        )
-
-    for path in case_paths:
-        if not path.is_file():
-            raise FileNotFoundError(path)
+        parser.error("No benchmark cases found")
 
     results = []
 
-    for model_name in MODEL_NAMES:
+    for model_name in models:
         print(f"\n{'=' * 45}")
         print(f"МОДЕЛЬ: {model_name}")
         print(f"{'=' * 45}")
 
-        with GigaChat(
-            credentials=API_KEY,
+        session = nullcontext() if args.endpoint else GigaChat(
+            credentials=api_key,
             scope="GIGACHAT_API_PERS",
             model=model_name,
             ca_bundle_file=str(
@@ -193,7 +172,18 @@ def main():
                 / "certs"
                 / "russian_trusted_root_ca_pem.crt"
             ),
-        ) as client:
+        )
+        with session as client:
+            if args.endpoint:
+                def chat(prompt):
+                    return compatible_chat(args.endpoint, api_key, model_name, prompt)
+            else:
+                def chat(prompt):
+                    response = client.chat(prompt)
+                    try:
+                        return response.choices[0].message.content
+                    except (AttributeError, IndexError, TypeError):
+                        return None
 
             for case_path in case_paths:
 
@@ -201,14 +191,14 @@ def main():
                     f"\nПроверяем {case_path.name}"
                 )
 
-                for repeat in range(1, REPEATS + 1):
+                for repeat in range(1, args.repeats + 1):
 
                     print(
-                        f"Повтор {repeat}/{REPEATS}"
+                        f"Повтор {repeat}/{args.repeats}"
                     )
 
                     result = run_case(
-                        client,
+                        chat,
                         case_path,
                         model_name,
                         repeat
@@ -262,6 +252,11 @@ def main():
         "errors",
         "duration_sec",
         "raw_answer",
+        "action",
+        "problem_summary",
+        "next_step",
+        "resolution",
+        "required_facts",
     ]
 
     with output_path.open(
@@ -282,7 +277,7 @@ def main():
     print("ИТОГОВАЯ СТАТИСТИКА")
     print(f"{'=' * 45}")
 
-    for model_name in MODEL_NAMES:
+    for model_name in models:
 
         model_results = [
             row for row in results

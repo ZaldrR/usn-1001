@@ -2,7 +2,7 @@ from django.conf import settings
 from django.http import Http404, JsonResponse
 from django.shortcuts import render
 
-from assignment.solver import assign_judges, h07_payload
+from assignment.solver import assign_judges, assign_reserves, h07_payload
 
 from . import usn_client
 from .domain.availability import judge_availability
@@ -73,16 +73,24 @@ def organizer(request):
             for email, score in getattr(settings, "USN_JUDGE_RATINGS", {}).items()
         }
         assignments = assign_judges(rows, ratings)
+        reserves = assign_reserves(rows, assignments, ratings, max_per_match=3 if c.format == "classic" else 1)
         if request.GET.get("export") == "h07":
             try:
-                payload = h07_payload(c.id, rows, assignments, ratings)
+                payload = h07_payload(c.id, rows, assignments, ratings, reserves=reserves)
             except ValueError as error:
                 return JsonResponse({"error": str(error)}, status=400)
             response = JsonResponse(payload, safe=False, json_dumps_params={"ensure_ascii": False})
             response["Cache-Control"] = "no-store"
             response["Content-Disposition"] = 'attachment; filename="h07_cases.json"'
             return response
-        schedule = [(row, assignments[row.slot_id]) for row in rows]
+        covered_matches = {
+            row.match_id for row in rows if row.match_id and reserves[row.slot_id] is not None
+        }
+        schedule = [
+            (row, assignments[row.slot_id], reserves[row.slot_id],
+             reserves[row.slot_id] is None and row.match_id not in covered_matches)
+            for row in rows
+        ]
         counts = [(ROLE_LABEL[role], sum(1 for r in regs if r.role == role and r.status != "withdrawn"))
                   for role in ROLE_LABEL]
     elif request.GET.get("export") == "h07":

@@ -27,7 +27,7 @@ def _parse_competition(raw: dict) -> Competition:
         id=raw["id"], title=raw["title"], format=raw["format"],
         starts_at=_dt(raw["startsAt"]), ends_at=_dt(raw["endsAt"]),
         roles=[RoleRegistration(r["role"], r["isOpen"], _dt(r["closesAt"])) for r in raw["roles"]],
-        judge_slots=[JudgeSlot(s["id"], _dt(s["start"]), _dt(s["end"]), s["requiredJudges"])
+        judge_slots=[JudgeSlot(s["id"], _dt(s["start"]), _dt(s["end"]), s["requiredJudges"], s.get("matchId"))
                      for s in raw["judgeSlots"]],
     )
 
