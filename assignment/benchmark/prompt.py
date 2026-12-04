@@ -1,6 +1,8 @@
 import json
 
-PROMPT_VERSION = "H07-v1.0"
+from assignment.contact_advice import contact_prompt
+
+PROMPT_VERSION = "H07-v1.4"
 
 
 PROMPT_TEMPLATE = """
@@ -61,10 +63,44 @@ PROMPT_TEMPLATE = """
 
 
 def build_prompt(case_data):
-    return PROMPT_TEMPLATE.format(
+    if case_data.get("contact_advice"):
+        return contact_prompt(case_data)
+    prompt = PROMPT_TEMPLATE.format(
         case_json=json.dumps(
             case_data,
             ensure_ascii=False,
             indent=2
         )
     )
+    if case_data.get("review_context"):
+        return (
+            "Ты консультируешь организатора USN. Используй только факты ниже. "
+            "Резервный уже участвует в своём поединке и может страховать три его коллегии. "
+            "Не предлагай его для другого одновременного поединка. "
+            "Учитывай квалификацию по коллегиям и объясняй исходное решение и последствия изменения. "
+            "Верни только JSON с judge_id (строка или null), action, problem_summary и reason. "
+            "Если есть допустимый кандидат на вакансию, верни review_assignment и его ID. "
+            "Если кандидата нет, верни request_additional_judge и null. "
+            "Для переноса укажи review_reassignment и ID переносимого судьи, в reason назови замену. "
+            "При нарушении заданного порога без перестановки верни flag_imbalance и null. "
+            "Если дефицита, конфликта и дисбаланса нет, верни no_action и null. "
+            "Проверь, что action и judge_id согласованы. Не оборачивай JSON в Markdown. "
+            "Ничего не утверждай от имени организатора.\n"
+            + json.dumps(case_data, ensure_ascii=False, indent=2)
+        )
+    if case_data.get("request_next_action"):
+        prompt += (
+            '\nДобавь в тот же JSON строку "problem_summary": назови слот, роль и сколько мест не закрыто. В "reason" объясни причину по данным, укажи занятых или недоступных кандидатов, когда это уместно. В "resolution" дай конкретный следующий шаг и объясни, что он решает. Добавь поле "action". '
+            'Если слот заполнен, верни "no_action". '
+            'Если есть допустимый судья, верни "review_assignment" и его judge_id. '
+            'Если остался дефицит и допустимого судьи нет, верни '
+            '"request_additional_judge" и judge_id = null. '
+            'При assignment_role = reserve и отсутствии кандидата вместо этого верни '
+            '"escalate_reserve_shortage" и judge_id = null. '
+            'Резерв уже участвует в своём поединке. Не предлагай снять его на другое одновременное время. '
+            'При нехватке резерва предложи организатору пересмотреть расстановку среди заявившихся, '
+            'сохранив покрытие других поединков. Если допустимой перестановки нет, укажи, что поединок остаётся без обязательного резерва. '
+            'Не утверждай, что перестановка существует, если входных данных для этого нет. Не предлагай проводить поединок без обязательного резерва. '
+            'Не называй вымышленных людей и не обещай назначение.'
+        )
+    return prompt

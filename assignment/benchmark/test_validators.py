@@ -3,10 +3,10 @@ import json
 import unittest
 from pathlib import Path
 
-from validators import (
-    slots_overlap,
-    validate_recommendation,
-)
+if __package__:
+    from .validators import slots_overlap, validate_recommendation
+else:
+    from validators import slots_overlap, validate_recommendation
 
 
 BENCHMARK_DIR = Path(__file__).resolve().parent
