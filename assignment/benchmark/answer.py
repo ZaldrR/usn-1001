@@ -60,7 +60,12 @@ def evaluate_answer(case_data, raw_answer, result, *, expected=None, allow_json_
             action == option["action"] and judge_id in option["judge_ids"]
             for option in expected["decisions"]
         ):
-            errors.append("Действие или кандидат не входит в допустимые решения")
+            if not any(action == option["action"] for option in expected["decisions"]):
+                errors.append("Неверное действие")
+            if not any(judge_id in option["judge_ids"] for option in expected["decisions"]):
+                errors.append("Недопустимый судья")
+            if not errors:
+                errors.append("Действие несовместимо с выбранным судьёй")
         if not reason.strip() or not isinstance(summary, str) or not summary.strip():
             errors.append("Нужны описание проблемы и объяснение")
         result.update(

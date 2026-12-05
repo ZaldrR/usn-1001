@@ -13,7 +13,7 @@ JUDGE = {
 
 class ViewTests(TestCase):
     def test_pages_open(self):
-        for url in ["/", URL, "/organizer/"]:
+        for url in ["/", URL]:
             self.assertEqual(self.client.get(url).status_code, 200, url)
 
     def test_config_error_page(self):

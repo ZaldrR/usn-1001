@@ -9,6 +9,8 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() == "true"
 ALLOWED_HOSTS = ["*"] if DEBUG else os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
 
 INSTALLED_APPS = [
+    "django.contrib.auth",
+    "django.contrib.sessions",
     "django.contrib.contenttypes",
     "django.contrib.staticfiles",
     "registration",
@@ -16,6 +18,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
 ]
@@ -42,3 +46,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 USN_USE_MOCKS = os.environ.get("USN_USE_MOCKS", "true").lower() == "true"
 USN_API_BASE_URL = os.environ.get("USN_API_BASE_URL", "")
 USN_MOCKS_DIR = BASE_DIR / "mocks"
+
+LOGIN_URL = "/organizer/login/"
+LOGIN_REDIRECT_URL = "/organizer/"
+LOGOUT_REDIRECT_URL = "/"
+USN_EXTERNAL_ADVICE = os.environ.get("USN_EXTERNAL_ADVICE") == "1"

@@ -1,6 +1,8 @@
 {% extends "registration/base.html" %}
 {% block content %}
-<h2>Карта доступности судей</h2>
+<form action="{% url 'logout' %}" method="post">{% csrf_token %}<button>Выйти</button></form>
+<h2>Черновик расстановки судей</h2>
+{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
 <form method="get">
   <select name="competition" onchange="this.form.submit()">
     {% for x in comps %}<option value="{{ x.id }}" {% if c and x.id == c.id %}selected{% endif %}>{{ x.title }}</option>{% endfor %}
@@ -8,20 +10,43 @@
 </form>
 {% if c %}
 <p class="counts">Заявки: {% for label, n in counts %}{{ label }} — {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+<p><a href="?competition={{ c.id|urlencode }}&amp;export=h07">Скачать проблемные слоты для H-07</a></p>
 <table>
-  <thead><tr><th>Слот</th><th>Доступно</th><th>Нужно</th><th>Судьи</th></tr></thead>
+  <thead><tr><th>Слот</th><th>Доступно</th><th>Нужно</th><th>Доступные судьи</th><th>Основные</th><th>Резерв</th></tr></thead>
   <tbody>
-  {% for r in rows %}
-    <tr class="{% if r.problem %}problem{% endif %}">
+  {% for r, assigned, reserve, reserve_missing in schedule %}
+    <tr class="{% if assigned|length < r.required or reserve_missing %}problem{% endif %}">
       <td>{{ r.start|date:"d.m H:i" }}–{{ r.end|date:"H:i" }} UTC</td>
       <td>{{ r.available }}</td><td>{{ r.required }}</td>
       <td>{{ r.judges|join:", "|default:"—" }}</td>
+      <td>{{ assigned|join:", "|default:"—" }}</td>
+      <td>{% if reserve_missing %}Нет обязательного резерва{% else %}{{ reserve|default:"—" }}{% endif %}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="4">Для соревнования не заданы судейские слоты.</td></tr>
+    <tr><td colspan="6">Для соревнования не заданы судейские слоты.</td></tr>
   {% endfor %}
   </tbody>
 </table>
-<p class="hint">Красным — проблемные слоты: судей меньше, чем нужно. В спринте 3 здесь появится ИИ-помощник с расстановкой и советами.</p>
+<p class="hint">Красным выделены слоты, в которых после расстановки не хватает основных судей или обязательного резерва.</p>
+<h2>Помощник организатора</h2>
+{% for item in advice %}
+<section>
+<h3>{{ item.title }}</h3>
+<p>{{ item.problem }}</p>
+{% if item.options %}
+<form method="post" action="?competition={{ c.id|urlencode }}">
+{% csrf_token %}<input type="hidden" name="case" value="{{ item.key }}">
+{% if external %}<button name="rank" value="1">Запросить совет GigaChat</button>{% endif %}
+{% for option in item.options %}
+<p><strong>{{ option.email }}</strong> · {{ option.basis }}
+{% if option.key == item.choice %} · Выбрано для связи{% endif %}</p>
+{% if option.reason %}<p>Совет ИИ для проверки организатором: {{ option.reason }}</p>{% endif %}
+<blockquote>{{ option.message }}</blockquote>
+<button name="choice" value="{{ option.key }}">Выбрать черновик</button>
+{% endfor %}
+</form>
+{% else %}<p>Подходящих адресатов нет. Запросите дополнительные заявки, затем пересчитайте состав.</p>{% endif %}
+</section>
+{% empty %}<p>Дефицита основных судей и резерва нет.</p>{% endfor %}
 {% endif %}
 {% endblock %}

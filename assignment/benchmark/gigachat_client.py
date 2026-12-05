@@ -110,3 +110,16 @@ if __name__ == "__main__":
             indent=2
         )
     )
+
+
+def complete_advice(prompt):
+    load_dotenv(os.environ.get("H07_ENV_FILE", ROOT_DIR / ".env"))
+    try:
+        with GigaChat(credentials=os.environ["GIGACHAT_AUTH_KEY"], scope="GIGACHAT_API_PERS",
+                      model=DEFAULT_MODEL, ca_bundle_file=str(CERT_PATH), timeout=10.0) as client:
+            raw = client.chat(prompt).choices[0].message.content
+    except Exception as error:
+        raise RuntimeError("Сервис рекомендаций недоступен") from error
+    if not isinstance(raw, str):
+        raise ValueError("Нет текста")
+    return json.loads(raw.strip().removeprefix("```json").removesuffix("```").strip())

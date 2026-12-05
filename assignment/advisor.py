@@ -1,0 +1,111 @@
+"""Подготовка обращений. Контакты остаются в панели организатора."""
+import hashlib
+import json
+from datetime import timezone
+
+from .solver import _match_groups, _overlap
+
+
+def fingerprint(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def recommendations(rows, assignments, reserves, regs, ratings, history, rules):
+    active = {r.profile.email.lower() for r in regs if r.role == "Voter" and r.status != "withdrawn"}
+    registered = {r.profile.email.lower() for r in regs}
+    problems = []
+    for group in _match_groups(rows):
+        for row in group:
+            missing = row.required - len(assignments[row.slot_id])
+            if missing:
+                problems.append((row, "основного судьи", missing))
+        if not any(reserves[r.slot_id] for r in group):
+            problems.append((group[0], "резервного судьи", 1))
+
+    result = []
+    for row, role, missing in problems:
+        start = row.start.astimezone(timezone.utc)
+        end = row.end.astimezone(timezone.utc)
+        interval = f"{start:%d.%m.%Y %H:%M}–{end:%d.%m.%Y %H:%M} UTC"
+        busy = set()
+        for other in rows:
+            if _overlap(row, other):
+                busy.update(assignments[other.slot_id])
+                busy.add(reserves[other.slot_id])
+        options = []
+        blocked = set(rules.get(row.slot_id, []))
+        if role == "резервного судьи" and row.match_id:
+            for panel in rows:
+                if panel.match_id == row.match_id:
+                    blocked.update(rules.get(panel.slot_id, []))
+        for email in sorted((active | (set(history) - registered)) - busy - blocked):
+            if email in active:
+                adjacent = next((s for s in rows if email in s.judges and
+                                 (s.end == row.start or s.start == row.end)), None)
+                if not adjacent:
+                    continue
+                minutes = int((end - start).total_seconds() / 60)
+                direction = "остаться ещё" if adjacent.end == row.start else "прийти раньше"
+                basis = f"Соседнее окно. Можно попросить {direction} на {minutes} мин."
+                question = f"Сможете {direction} на {minutes} мин. и подтвердить участие"
+                priority = 0
+            else:
+                basis = "Судил ранее, на текущий турнир ещё не зарегистрирован."
+                question = "Сможете зарегистрироваться и подтвердить участие"
+                priority = 1
+            score = ratings.get(email, history.get(email))
+            if not isinstance(score, (float, int)):
+                score = None
+            basis += " Оценка неизвестна." if score is None else f"Оценка: {score}."
+            message = (f"Здравствуйте! {question} в качестве {role} "
+                       f"на {interval} (поединок {row.match_id or row.slot_id})?")
+            options.append(dict(email=email, basis=basis, message=message,
+                                priority=priority, score=score, key=fingerprint([email, message, basis])))
+        options.sort(key=lambda o: (o["priority"], o["score"] is None, -(o["score"] or 0)))
+        item = dict(title=f"{row.match_id or row.slot_id} · {interval}", role=role,
+                    problem=f"Открытых мест для роли {role}: {missing}. Проверьте квалификацию и запросите согласие.",
+                    options=options)
+        item["key"] = fingerprint(item)
+        result.append(item)
+    return result
+
+
+def rank_options(item):
+    """Модель получает лишь коды и сформированные программой основания."""
+    fallback = "Совет ИИ недоступен или отклонён. Показаны варианты по правилам."
+    options = {f"J{i:02}": o for i, o in enumerate(item["options"], 1)}
+    if not options:
+        return fallback
+    reasons = {
+        "adjacent": "Соседнее окно позволяет запросить изменение времени участия.",
+        "history": "Есть опыт прошлых соревнований. Можно запросить регистрацию.",
+        "rating": "У кандидата наивысшая из известных оценок в списке.",
+    }
+    scores = [o["score"] for o in options.values() if o["score"] is not None]
+    payload = {}
+    for code, option in options.items():
+        allowed = ["adjacent" if option["priority"] == 0 else "history"]
+        if scores and option["score"] == max(scores):
+            allowed.append("rating")
+        payload[code] = {"basis": option["basis"], "allowed_reasons": allowed}
+    prompt = (
+        "Выбери, кому сначала написать для роли " + item["role"] +
+        ". Участие требует подтверждения. Предпочти соседние окна, затем опыт. "
+        "Верни только JSON с полями id и reason. В id укажи код выбранного адресата, "
+        "в reason один точный код из его allowed_reasons. " + json.dumps(payload, ensure_ascii=False)
+    )
+    try:
+        from .benchmark.gigachat_client import complete_advice
+        answer = complete_advice(prompt)
+        if not isinstance(answer, dict):
+            return fallback
+        choice = options[answer["id"]]
+        reason = answer["reason"]
+        if reason not in payload[answer["id"]]["allowed_reasons"]:
+            return fallback
+    except (ImportError, KeyError, TypeError, ValueError, OSError, RuntimeError):
+        return fallback
+    choice["reason"] = reasons[reason] + " Доступность требует подтверждения."
+    item["options"].remove(choice)
+    item["options"].insert(0, choice)
+    return "Первый адресат предложен ИИ. Проверьте основание и текст перед обращением."

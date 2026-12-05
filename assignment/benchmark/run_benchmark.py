@@ -101,7 +101,7 @@ def run_case(chat, case_path, model_name, repeat):
         return result
 
     result["raw_answer"] = raw_answer
-    evaluate_answer(case_data, raw_answer, result, expected=expected)
+    evaluate_answer(case_data, raw_answer, result, expected=expected, allow_json_fence=True)
     result["passed"] = result["status"] == "passed"
     result["errors"] = "; ".join(result["errors"])
     if expected:
@@ -227,7 +227,7 @@ def main():
 
                     print(
                         "Выбор:",
-                        result["judge_id"]
+                        result.get("judge_id")
                     )
 
                     if result["errors"]:
@@ -271,6 +271,9 @@ def main():
         "next_step",
         "resolution",
         "required_facts",
+        "response_format",
+        "proposals",
+        "deficit_status",
     ]
 
     with output_path.open(
