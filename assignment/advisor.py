@@ -61,13 +61,18 @@ def recommendations(rows, assignments, reserves, regs, ratings, history, rules):
                        f"на {interval} (поединок {row.match_id or row.slot_id})?")
             options.append(dict(email=email, basis=basis, message=message,
                                 priority=priority, score=score, key=fingerprint([email, message, basis])))
-        options.sort(key=lambda o: (o["priority"], o["score"] is None, -(o["score"] or 0)))
+        options.sort(key=contact_priority)
         item = dict(title=f"{row.match_id or row.slot_id} · {interval}", role=role,
                     problem=f"Открытых мест для роли {role}: {missing}. Проверьте квалификацию и запросите согласие.",
                     options=options)
         item["key"] = fingerprint(item)
         result.append(item)
     return result
+
+
+def contact_priority(option):
+    score = option["score"]
+    return option["priority"], score is None, -(score or 0)
 
 
 def rank_options(item):
@@ -81,25 +86,15 @@ def rank_options(item):
         "history": "Есть опыт прошлых соревнований. Можно запросить регистрацию.",
         "rating": "У кандидата наивысшая из известных оценок в списке.",
     }
-    scores = [o["score"] for o in options.values() if o["score"] is not None]
-    payload = {}
-    for code, option in options.items():
-        allowed = ["adjacent" if option["priority"] == 0 else "history"]
-        if scores and option["score"] == max(scores):
-            allowed.append("rating")
-        payload[code] = {"basis": option["basis"], "allowed_reasons": allowed}
-    prompt = (
-        "Выбери, кому сначала написать для роли " + item["role"] +
-        ". Участие требует подтверждения. Предпочти соседние окна, затем опыт. "
-        "Верни только JSON с полями id и reason. В id укажи код выбранного адресата, "
-        "в reason один точный код из его allowed_reasons. " + json.dumps(payload, ensure_ascii=False)
-    )
+    prompt, payload = ranking_prompt(item)
     try:
         from .benchmark.gigachat_client import complete_advice
         answer = complete_advice(prompt)
         if not isinstance(answer, dict):
             return fallback
         choice = options[answer["id"]]
+        if contact_priority(choice) != min(map(contact_priority, options.values())):
+            return fallback
         reason = answer["reason"]
         if reason not in payload[answer["id"]]["allowed_reasons"]:
             return fallback
@@ -109,3 +104,21 @@ def rank_options(item):
     item["options"].remove(choice)
     item["options"].insert(0, choice)
     return "Первый адресат предложен ИИ. Проверьте основание и текст перед обращением."
+
+
+def ranking_prompt(item):
+    options = {f"J{i:02}": o for i, o in enumerate(item["options"], 1)}
+    scores = [o["score"] for o in options.values() if o["score"] is not None]
+    payload = {}
+    for code, option in options.items():
+        allowed = ["adjacent" if option["priority"] == 0 else "history"]
+        if scores and option["score"] == max(scores):
+            allowed.append("rating")
+        payload[code] = {"basis": option["basis"], "allowed_reasons": allowed}
+    prompt = (
+        "Выбери, кому сначала написать для роли " + item["role"] +
+        ". Участие требует подтверждения. Сначала соседнее окно, затем прошлый опыт. При одинаковом типе предпочти более высокую известную оценку. "
+        "Верни только JSON с полями id и reason. В id укажи код выбранного адресата, "
+        "в reason один точный код из его allowed_reasons. " + json.dumps(payload, ensure_ascii=False)
+    )
+    return prompt, payload
