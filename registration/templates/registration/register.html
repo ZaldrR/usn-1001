@@ -5,9 +5,9 @@
 {% if config_error %}
   <p class="error">Ошибка конфигурации: {{ config_error }}. Форма не показывается — сообщите организатору.</p>
 {% else %}
-  {% if saved %}<p class="ok">Заявка №{{ saved.id }} сохранена, статус: «{{ saved.get_status_display|lower }}». Повторная отправка в ту же роль обновит эту заявку.</p>{% endif %}
+  {% if saved %}<p class="ok">Заявка №{{ saved.id }} сохранена, статус: «{{ saved.get_status_display|lower }}». <a href="{% url 'my_applications' %}">Посмотреть мои заявки</a></p>{% endif %}
   {% if errors %}<ul class="error">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-  <form method="post">
+  <form class="card entry" method="post">
     {% csrf_token %}
     <label>{{ form.role.label }} {{ form.role }}</label>
     {% for field in form.profile_fields %}<label>{{ field.label }} {{ field }}</label>{% endfor %}

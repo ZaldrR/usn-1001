@@ -75,7 +75,7 @@ class OrganizerTests(TestCase):
 
     def test_contact_scenarios(self):
         from types import SimpleNamespace
-        def voter(email, status="pending"):
+        def voter(email, status="approved"):
             return SimpleNamespace(profile=SimpleNamespace(email=email), role="Voter", status=status)
 
         for number, title, before, after, past, excluded, expected in [

@@ -48,3 +48,10 @@ class ImportedScheduleTest(TestCase):
         application.status = "cancelled"
         application.save(update_fields=["status"])
         self.assertFalse(self.client.get(url).context["schedule_approved"])
+
+        self.assertEqual(self.client.post(url, {"schedule_action": "rebuild"}).status_code, 400)
+        self.assertEqual(self.client.post(url, {
+            "schedule_action": "rebuild", "confirm_rebuild": "yes",
+        }).status_code, 302)
+        self.assertFalse(SavedSchedule.objects.get().approved)
+        self.assertIsNone(SavedSchedule.objects.get().reserves["game-71"])

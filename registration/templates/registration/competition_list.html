@@ -1,15 +1,17 @@
 {% extends "registration/base.html" %}
 {% block content %}
-<p><a href="{% url 'verify_email' %}">Подтвердить почту USN</a> · <a href="{% url 'my_applications' %}">Мои заявки</a></p>
+<p><a href="{% url 'my_applications' %}">Мои заявки</a></p>
 <h2>Соревнования с открытой регистрацией</h2>
+<div class="events">
 {% for it in items %}
 <div class="card">
   <h3>{{ it.c.title }}</h3>
   <p>{{ it.c.starts_at|date:"d.m.Y H:i" }} — {{ it.c.ends_at|date:"d.m.Y H:i" }} UTC · формат: {{ it.format }}</p>
   <p>Открытые роли: {{ it.open_roles }}</p>
-  <a class="btn primary" href="{% url 'register' it.c.id %}">Зарегистрироваться</a>
+  <a class="btn primary" href="{% url 'register' it.c.id %}">Подать заявку</a>
 </div>
 {% empty %}
 <p>Сейчас нет соревнований с открытой регистрацией.</p>
 {% endfor %}
+</div>
 {% endblock %}

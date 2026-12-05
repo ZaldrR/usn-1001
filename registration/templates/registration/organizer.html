@@ -2,7 +2,7 @@
 {% block content %}
 <form action="{% url 'logout' %}" method="post">{% csrf_token %}<button>Выйти</button></form>
 <h2 id="schedule">Расстановка судей</h2>
-{% if c and perms.registration.change_registration %}<nav class="panel-links" aria-label="Разделы панели"><a class="btn" href="#schedule">Расстановка</a><a class="btn" href="#applications">Заявки</a><a class="btn" href="#schedule-table">Проблемные окна</a></nav>{% endif %}
+{% if c and perms.registration.change_registration %}<nav class="panel-links" aria-label="Разделы панели"><a class="btn" href="#schedule">Расстановка</a><a class="btn" href="#applications">Заявки</a></nav>{% endif %}
 {% if notice %}<p role="status">{{ notice }}</p>{% endif %}
 <form method="get">
   <label>Соревнование <select name="competition" onchange="this.form.submit()">
@@ -12,19 +12,28 @@
 {% if c %}
 <div class="overview">
 <div><strong>{{ c.title }}</strong><br>{{ c.starts_at|date:"d.m.Y" }} · {% if schedule_approved %}Утверждено{% else %}Черновик{% endif %}</div>
-<a href="#applications"><strong>{{ pending_count }}</strong><br>Заявок ждут решения</a>
-<a href="#schedule-table"><strong>{{ problem_count }}</strong><br>Окон требуют внимания</a>
+{% if perms.registration.change_registration %}<a href="#applications" data-filter-pending><strong>{{ pending_count }}</strong><br>Заявки на рассмотрении</a>{% endif %}
+<a href="#schedule-table" data-filter-slots><strong>{{ problem_count }}</strong><br>Окна с дефицитом</a>
 </div>
 <p class="counts">Заявки: {% for label, n in counts %}{{ label }} — {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
-<div class="table-scroll" id="schedule-table"><table>
+<div id="schedule-table" class="toolbar">
+<label><input type="checkbox" id="only-problems"> Только окна с дефицитом</label>
+{% if has_saved and perms.registration.change_registration %}
+<details><summary>Пересчитать состав</summary>
+<form method="post">{% csrf_token %}
+<label><input type="checkbox" name="confirm_rebuild" value="yes" required> Заменить сохранённый состав и ручные правки новым черновиком</label>
+<button name="schedule_action" value="rebuild">Пересчитать по одобренным заявкам</button></form></details>
+{% endif %}</div>
+<p hidden id="no-problems">Все окна укомплектованы.</p>
+<div class="table-scroll"><table>
   <thead><tr><th>Слот</th><th>Доступно</th><th>Нужно</th><th>Основные</th><th>Резерв</th></tr></thead>
-  <tbody>
   {% for r, assigned, reserve, reserve_missing in schedule %}
+  <tbody data-slot {% if r.shortage or reserve_missing %}data-deficit{% endif %}>
     <tr id="{{ r.anchor }}" class="slot-start {% if assigned|length < r.required or reserve_missing %}problem{% endif %}">
       <td>{{ r.start|date:"d.m.Y H:i" }}–{{ r.end|date:"H:i" }} UTC</td>
       <td>{{ r.available }}</td><td>{{ r.required }}</td>
 
-      <td>{{ assigned|join:", "|default:"—" }}</td>
+      <td>{% if r.shortage %}<strong class="error">Не хватает {{ r.shortage }}</strong><br>{% endif %}{{ assigned|join:", "|default:"—" }}</td>
       <td>{% if reserve_missing %}Нет обязательного резерва{% else %}{{ reserve|default:"—" }}{% endif %}</td>
     </tr>
     {% if perms.registration.change_registration %}
@@ -63,10 +72,10 @@
     <p>Скопируйте обращение и отправьте его самостоятельно. Отметка для связи сохраняет выбор в текущей сессии.</p>
     {% include "registration/slot_advice.html" %}
     </details></td></tr>{% endif %}
-  {% empty %}
-    <tr><td colspan="5">Для соревнования не заданы судейские слоты.</td></tr>
-  {% endfor %}
   </tbody>
+  {% empty %}
+    <tbody><tr><td colspan="5">Для соревнования не заданы судейские слоты.</td></tr></tbody>
+  {% endfor %}
 </table></div>
 {% if perms.registration.change_registration %}
 {% if schedule %}
@@ -75,7 +84,7 @@
 {% endif %}
 {% endif %}
 {% endif %}
-<p class="hint">Красным выделены слоты, в которых после расстановки не хватает основных судей или обязательного резерва.</p>
+<p class="hint">Оранжевым выделены слоты, в которых после расстановки не хватает основных судей или обязательного резерва.</p>
 {% if perms.registration.change_registration %}
 <section class="card" id="applications"><h2>Заявки</h2>
 <details><summary>Одобренные игроки и секунданты</summary>
@@ -84,7 +93,11 @@
 <h3>Секунданты</h3>
 <ul>{% for adviser in advisers %}<li>{{ adviser.first_name }} {{ adviser.last_name }} · игрок {{ adviser.advised_player_email }}</li>{% empty %}<li>Пока нет одобренных секундантов.</li>{% endfor %}</ul>
 </details><p>Одобрите заявку, чтобы судья мог попасть в расстановку. Ниже указана доступность, которую он выбрал. Назначенные судьи показаны в таблице расстановки выше.</p>
+<div class="toolbar"><label>Поиск по имени или почте <input id="find-person" type="search"></label>
+<label><input type="checkbox" id="only-pending"> Только на рассмотрении</label></div>
+<p hidden id="no-results">Подходящих заявок нет.</p>
 {% for application in applications %}
+<article class="application" data-status="{{ application.status }}" data-person="{{ application.first_name }} {{ application.last_name }} {{ application.email }}">
 <p><strong>{{ application.first_name }} {{ application.last_name }}</strong> {{ application.email }} · {{ application.get_role_display }} · {{ application.get_status_display }}
 {% if application.demo_rating %} · тестовая оценка {{ application.demo_rating }}/5{% endif %}
 {% if application.advised_player_email %}<br>Игрок секунданта: {{ application.advised_player_email }}{% endif %}
@@ -96,6 +109,7 @@
 <button name="status" value="rejected">Отклонить</button>
 </form>
 {% endif %}
+</article>
 {% endfor %}
 </section>
 {% endif %}
@@ -103,6 +117,34 @@
 {% endblock %}
 {% block scripts %}
 <script>
+const problems = document.querySelector("#only-problems");
+function filterSlots() {
+    const slots = document.querySelectorAll("[data-slot]");
+    slots.forEach(slot => slot.hidden = problems.checked && !slot.hasAttribute("data-deficit"));
+    document.querySelector("#no-problems").hidden = !problems.checked || !slots.length || !!document.querySelector("[data-deficit]");
+}
+problems?.addEventListener("change", filterSlots);
+document.querySelector("[data-filter-slots]")?.addEventListener("click", () => {
+    problems.checked = true;
+    filterSlots();
+});
+const pending = document.querySelector("#only-pending");
+const search = document.querySelector("#find-person");
+function filterPeople() {
+    const query = search.value.trim().toLowerCase();
+    document.querySelectorAll(".application").forEach(row => {
+        row.hidden = (pending.checked && row.dataset.status !== "pending") ||
+            !row.dataset.person.toLowerCase().includes(query);
+    });
+    document.querySelector("#no-results").hidden = !!document.querySelector(".application:not([hidden])");
+}
+pending?.addEventListener("change", filterPeople);
+search?.addEventListener("input", filterPeople);
+document.querySelector("[data-filter-pending]")?.addEventListener("click", () => {
+    pending.checked = true;
+    search.value = "";
+    filterPeople();
+});
 const activeHelp = document.querySelector("[data-active-help]");
 if (activeHelp) {
     activeHelp.closest("td").querySelector("details").open = true;

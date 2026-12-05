@@ -11,7 +11,7 @@ def fingerprint(value):
 
 
 def recommendations(rows, assignments, reserves, regs, ratings, history, rules):
-    active = {r.profile.email.lower() for r in regs if r.role == "Voter" and r.status != "withdrawn"}
+    active = {r.profile.email.lower() for r in regs if r.role == "Voter" and r.status == "approved"}
     registered = {r.profile.email.lower() for r in regs}
     problems = []
     for group in _match_groups(rows):

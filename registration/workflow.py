@@ -11,7 +11,7 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.http import require_POST
 
 from . import usn_api
-from .models import Registration
+from .models import Registration, USNParticipant
 
 
 class EmailForm(forms.Form):
@@ -23,6 +23,8 @@ def digest(email, code):
 
 
 def verify_email(request):
+    if settings.USN_USE_MOCKS:
+        return redirect("my_applications")
     form = EmailForm(request.POST or None)
     challenge = request.session.get("email_challenge", {})
     message = ""
@@ -35,6 +37,15 @@ def verify_email(request):
                 challenge["attempts"] += 1
                 request.session["email_challenge"] = challenge
                 if constant_time_compare(digest(email, code), challenge["digest"]):
+                    if USNParticipant.objects.filter(email__iexact=email).exclude(
+                        external_id=challenge["participant_id"]
+                    ).exists():
+                        return HttpResponseBadRequest("Проверьте привязку почты в USN.")
+                    participant, _ = USNParticipant.objects.get_or_create(
+                        external_id=challenge["participant_id"], defaults={"email": email}
+                    )
+                    if participant.email.lower() != email:
+                        return HttpResponseBadRequest("Почта участника изменилась. Обратитесь к организатору.")
                     request.session.pop("email_challenge", None)
                     request.session.cycle_key()
                     request.session["verified_email"] = email
@@ -47,11 +58,11 @@ def verify_email(request):
             message = "Если адрес зарегистрирован в USN, на него придёт код."
             try:
                 participant = usn_api.participant_by_email(email)
-                if participant:
+                if participant and participant.get("id") and str(participant.get("email")).lower() == email:
                     code = f"{secrets.randbelow(1000000):06d}"
                     send_mail("Код подтверждения USN", code, settings.DEFAULT_FROM_EMAIL, [email])
                     request.session["email_challenge"] = {
-                        "email": email, "digest": digest(email, code),
+                        "email": email, "participant_id": participant["id"], "digest": digest(email, code),
                         "expires": now + 600, "attempts": 0,
                     }
             except (OSError, ValueError, KeyError):
@@ -79,18 +90,29 @@ def decide_application(request, pk):
 
 @require_POST
 def cancel_application(request, pk):
-    email = request.session.get("verified_email")
-    if not email or not Registration.objects.filter(
-        pk=pk, email__iexact=email, status__in=("pending", "approved")
+    if not owned_applications(request).filter(
+        pk=pk, status__in=("pending", "approved")
     ).update(status="cancelled"):
         return HttpResponseBadRequest("Заявка недоступна для отмены.")
     return redirect("my_applications")
 
 
-def my_applications(request):
+def owned_applications(request):
+    if settings.USN_USE_MOCKS:
+        return Registration.objects.filter(pk__in=request.session.get("demo_ids", []))
     email = request.session.get("verified_email")
-    if not email:
+    return Registration.objects.filter(email__iexact=email) if email else Registration.objects.none()
+
+
+def my_applications(request):
+    from .usn_client import get_open_competitions
+
+    if not settings.USN_USE_MOCKS and not request.session.get("verified_email"):
         return redirect("verify_email")
+    titles = {c.id: c.title for c in get_open_competitions()}
+    applications = list(owned_applications(request).order_by("-updated_at"))
+    for item in applications:
+        item.title = titles.get(item.competition_id, item.competition_id)
     return render(request, "registration/applications.html", {
-        "applications": Registration.objects.filter(email__iexact=email),
+        "applications": applications, "use_mocks": settings.USN_USE_MOCKS,
     })

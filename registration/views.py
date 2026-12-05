@@ -43,6 +43,9 @@ def register(request, competition_id):
         return redirect("verify_email")
     errors, saved = [], None
     form = RegistrationForm(request.POST or None, competition=c, roles=roles)
+    if not settings.USN_USE_MOCKS:
+        form.fields["email"].disabled = True
+        form.initial["email"] = request.session["verified_email"]
     if request.method == "POST" and form.is_valid():
         data = form.to_data()
         email = data.profile.email.lower()
@@ -50,11 +53,13 @@ def register(request, competition_id):
             return redirect("verify_email")
         mine = list(Registration.objects.filter(competition_id=c.id, email__iexact=email))
         errors = validate_registration(data, c, [r.to_data() for r in mine])
-        if any(r.role == data.role and r.status != "pending" for r in mine):
+        if any(is_same_application(r.to_data(), data) and r.status != "pending" for r in mine):
             errors.append("Эта заявка уже обработана. Повторная подача пока недоступна.")
         if not errors:
             existing = next((r for r in mine if is_same_application(r.to_data(), data)), None)
-            if existing:  # повторная регистрация = обновление той же заявки (критерий 8)
+            if existing and settings.USN_USE_MOCKS and existing.pk not in request.session.get("demo_ids", []):
+                errors.append("Заявка уже создана в другой сессии. Для теста используйте другой адрес.")
+            elif existing:  # повторная регистрация = обновление той же заявки (критерий 8)
                 for k, v in Registration.fields_from_data(data).items():
                     setattr(existing, k, v)
                 existing.save()
@@ -62,6 +67,8 @@ def register(request, competition_id):
             else:
                 saved = Registration.objects.create(**Registration.fields_from_data(data))
 
+            if saved and settings.USN_USE_MOCKS and saved.pk not in request.session.get("demo_ids", []):
+                request.session["demo_ids"] = [*request.session.get("demo_ids", []), saved.pk]
     elif request.method == "POST":
         errors = [f"{form.fields[f].label}: {', '.join(e)}" for f, e in form.errors.items()]
     return render(request, "registration/register.html",
@@ -150,6 +157,7 @@ def organizer(request):
                             return False
             return True
 
+        auto_main, auto_reserves = assignments, reserves
         if saved_schedule:
             if valid(saved_schedule.assignments, saved_schedule.reserves):
                 assignments, reserves = saved_schedule.assignments, saved_schedule.reserves
@@ -157,12 +165,16 @@ def organizer(request):
                 saved_schedule = None
                 notice = "Сохранённый состав конфликтует с текущей доступностью. Показан новый черновик."
         action = request.POST.get("schedule_action")
-        if request.method == "POST" and action in {"edit", "approve"}:
+        if request.method == "POST" and action in {"edit", "approve", "rebuild"}:
             if not request.user.has_perm("registration.change_registration"):
                 from django.core.exceptions import PermissionDenied
                 raise PermissionDenied
             if not rows:
                 return HttpResponseBadRequest("Нет окон для сохранения.")
+            if action == "rebuild":
+                if request.POST.get("confirm_rebuild") != "yes":
+                    return HttpResponseBadRequest("Подтвердите замену состава.")
+                assignments, reserves = auto_main, auto_reserves
             if action == "edit":
                 slot = request.POST.get("slot")
                 if slot not in assignments:
@@ -226,6 +238,7 @@ def organizer(request):
             if application.role == "Voter" and application.status == "pending"
         ]
         for index, (row, _, _, _) in enumerate(schedule, 1):
+            row.shortage = max(0, row.required - len(assignments[row.slot_id]))
             row.anchor = f"slot-{index}"
             row.pending_applications = [
                 application for application in pending
@@ -246,4 +259,4 @@ def organizer(request):
                        advisers=[a for a in application_rows if a.role == "Adviser" and a.status == "approved"],
                        pending_count=sum(r.status == "pending" for r in application_rows),
                        problem_count=sum(len(main) < row.required or missing for row, main, _, missing in schedule),
-                       schedule_approved=bool(c and saved_schedule and saved_schedule.approved), applications=sorted(application_rows, key=lambda item: item.status != 'pending'), counts=counts, tab="organizer", advice=advice, active_advice=request.POST.get("case"), notice=notice, external=settings.USN_EXTERNAL_ADVICE))
+                       has_saved=bool(c and saved_schedule), schedule_approved=bool(c and saved_schedule and saved_schedule.approved), applications=sorted(application_rows, key=lambda item: item.status != 'pending'), counts=counts, tab="organizer", advice=advice, active_advice=request.POST.get("case"), notice=notice, external=settings.USN_EXTERNAL_ADVICE))
