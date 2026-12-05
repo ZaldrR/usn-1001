@@ -2,7 +2,7 @@ import json
 
 from assignment.contact_advice import contact_prompt
 
-PROMPT_VERSION = "H07-v1.4"
+PROMPT_VERSION = "H07-v1.5"
 
 
 PROMPT_TEMPLATE = """
@@ -84,7 +84,7 @@ def build_prompt(case_data):
             "Для переноса укажи review_reassignment и ID переносимого судьи, в reason назови замену. "
             "При нарушении заданного порога без перестановки верни flag_imbalance и null. "
             "Если дефицита, конфликта и дисбаланса нет, верни no_action и null. "
-            "Проверь, что action и judge_id согласованы. Не оборачивай JSON в Markdown. "
+            "Верни action ровно как один из пяти кодов выше. Для review_assignment и review_reassignment укажи ID из входных данных. Для остальных действий верни null. Пиши объяснение и описание проблемы по-русски. Не оборачивай JSON в Markdown. "
             "Ничего не утверждай от имени организатора.\n"
             + json.dumps(case_data, ensure_ascii=False, indent=2)
         )

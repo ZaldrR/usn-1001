@@ -1,0 +1,20 @@
+{
+  "case_id": "H07-extra-25",
+  "problem": "Определи, нужен ли слоту дополнительный судья и кого можно предложить.",
+  "slot": {
+    "time": "09:00-09:30",
+    "required_judges": 2,
+    "assigned_judges": [
+      "J01",
+      "J01"
+    ]
+  },
+  "candidates": [
+    {
+      "id": "J03",
+      "available": true,
+      "rating": 2,
+      "busy_slots": []
+    }
+  ]
+}
