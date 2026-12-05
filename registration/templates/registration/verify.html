@@ -1,0 +1,10 @@
+{% extends "registration/base.html" %}
+{% block content %}
+<h1>Подтверждение почты USN</h1>
+<p>{{ message }}</p>
+<form method="post">{% csrf_token %}
+{{ form.as_p }}
+<label>Код из письма <input name="code" maxlength="6" autocomplete="one-time-code"></label>
+<button>Продолжить</button>
+</form>
+{% endblock %}

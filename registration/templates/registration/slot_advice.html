@@ -1,0 +1,25 @@
+{% for item in r.advice_items %}
+<details class="card" {% if item.key == active_advice %}data-active-help{% endif %} {% if item.choice or item.key == active_advice %}open{% endif %}><summary>{{ item.role|capfirst }}</summary>
+<h4>Проблема</h4><p>{{ item.problem }}</p>
+<h4>Возможные решения</h4>
+{% if item.options %}
+<form data-contact-form method="post" action="?competition={{ c.id|urlencode }}">
+{% csrf_token %}<input type="hidden" name="case" value="{{ item.key }}">
+{% if external %}<button name="rank" value="1">Запросить совет GigaChat</button>{% endif %}
+{% for option in item.options %}
+<p><strong>{{ option.email }}</strong> · {{ option.basis }}
+<strong data-contact-mark="{{ option.key }}" {% if option.key != item.choice %}hidden{% endif %}> · Отмечен для связи</strong></p>
+{% if option.reason %}<p>Совет ИИ для проверки организатором: {{ option.reason }}</p>{% endif %}
+<blockquote>{{ option.message }}</blockquote>
+<button type="button" data-copy>Скопировать сообщение</button>
+{% if option.key == item.choice %}
+<button data-contact-choice name="clear_choice" value="{{ option.key }}">Убрать отметку для связи</button>
+{% else %}
+<button data-contact-choice name="choice" value="{{ option.key }}">Отметить для связи</button>
+{% endif %}
+{% endfor %}
+<p role="status" data-contact-status></p>
+</form>
+{% else %}<p>Подходящих адресатов нет. Запросите дополнительные заявки, затем пересчитайте состав.</p>{% endif %}
+</details>
+{% endfor %}

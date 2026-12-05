@@ -6,11 +6,11 @@ from .domain.types import ROLE_LABEL, Profile, RegistrationData
 
 
 class Registration(models.Model):
-    STATUS_CHOICES = [("submitted", "Подана"), ("accepted", "Принята"), ("withdrawn", "Отозвана")]
+    STATUS_CHOICES = [("pending", "На рассмотрении"), ("approved", "Одобрена"), ("rejected", "Отклонена"), ("cancelled", "Отменена")]
 
     competition_id = models.CharField(max_length=100)
     role = models.CharField(max_length=20, choices=list(ROLE_LABEL.items()))
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="submitted")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
 
     email = models.EmailField()
     last_name = models.CharField(max_length=100)
@@ -60,3 +60,49 @@ class Registration(models.Model):
             team_partner_email=d.team_partner_email,
         )
         return out
+
+class USNCompetition(models.Model):
+    external_id = models.PositiveBigIntegerField(unique=True)
+    name = models.CharField(max_length=255)
+    metadata = models.JSONField(default=dict)
+
+
+class USNGame(models.Model):
+    competition = models.ForeignKey(USNCompetition, on_delete=models.CASCADE)
+    external_id = models.PositiveBigIntegerField()
+    start_time = models.TimeField()
+    end_time = models.TimeField(null=True)
+
+    class Meta:
+        unique_together = [("competition", "external_id")]
+
+
+class USNAvailabilitySlot(models.Model):
+    competition = models.ForeignKey(USNCompetition, on_delete=models.CASCADE)
+    external_id = models.PositiveBigIntegerField()
+    day = models.DateField()
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+
+    class Meta:
+        unique_together = [("competition", "external_id")]
+
+
+class USNParticipant(models.Model):
+    external_id = models.PositiveBigIntegerField(unique=True)
+    email = models.EmailField(unique=True)
+
+
+class JudgeRating(models.Model):
+    participant = models.ForeignKey(USNParticipant, on_delete=models.CASCADE)
+    competition = models.ForeignKey(USNCompetition, on_delete=models.CASCADE)
+    score = models.DecimalField(max_digits=9, decimal_places=3)
+
+    class Meta:
+        unique_together = [("participant", "competition")]
+
+class SavedSchedule(models.Model):
+    competition_id = models.CharField(max_length=100, unique=True)
+    assignments = models.JSONField()
+    reserves = models.JSONField()
+    approved = models.BooleanField(default=False)

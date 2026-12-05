@@ -4,18 +4,11 @@
 Пути API — заглушки: реальные сверяем со Swagger заказчика
 (по договорённости команды — вручную или только локальной нейросетью)."""
 import json
-import urllib.request
 from datetime import datetime
 
 from django.conf import settings
 
-from .domain.types import Competition, JudgeSlot, RegistrationData, RoleRegistration
-
-ENDPOINTS = {
-    "open_competitions": "/TODO-swagger/competitions?registration=open",
-    "submit_registration": "/TODO-swagger/registrations",
-}
-
+from .domain.types import Competition, JudgeSlot, RoleRegistration
 
 def _dt(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
@@ -36,8 +29,7 @@ def get_open_competitions() -> list[Competition]:
     if settings.USN_USE_MOCKS:
         raw = json.loads((settings.USN_MOCKS_DIR / "competitions.json").read_text(encoding="utf-8"))
     else:
-        with urllib.request.urlopen(settings.USN_API_BASE_URL + ENDPOINTS["open_competitions"], timeout=10) as r:
-            raw = json.loads(r.read())
+        return local_catalog()
     return [_parse_competition(c) for c in raw]
 
 
@@ -45,15 +37,38 @@ def get_competition(competition_id: str) -> Competition | None:
     return next((c for c in get_open_competitions() if c.id == competition_id), None)
 
 
-def submit_registration(data: RegistrationData) -> None:
-    """Отправка данных формы в систему заказчика. В режиме моков ничего не отправляем."""
-    if settings.USN_USE_MOCKS:
-        return
-    body = json.dumps({
-        "competitionId": data.competition_id, "role": data.role, "profile": data.profile.__dict__,
-        "judgeSlotIds": data.judge_slot_ids, "advisedPlayerEmail": data.advised_player_email,
-        "teamPartnerEmail": data.team_partner_email,
-    }).encode()
-    req = urllib.request.Request(settings.USN_API_BASE_URL + ENDPOINTS["submit_registration"],
-                                 data=body, headers={"Content-Type": "application/json"}, method="POST")
-    urllib.request.urlopen(req, timeout=10)
+
+def local_catalog():
+    from datetime import datetime, time, timezone
+    from .models import USNCompetition
+
+    def at(day, clock):
+        return datetime.combine(day, clock, tzinfo=timezone.utc)
+
+    result = []
+    for record in USNCompetition.objects.prefetch_related("usnavailabilityslot_set", "usngame_set"):
+        start = _dt(record.metadata["date_start"])
+        end = _dt(record.metadata["date_end"])
+        deadline = at(end.date(), time.max)
+        flags = record.metadata.get("registration_flags", {})
+        roles = [
+            RoleRegistration(role, flags.get(role, False), deadline)
+            for role in ("Player", "Voter", "Adviser", "Viewer")
+        ]
+        slots = [
+            JudgeSlot(str(slot.external_id), at(slot.day, slot.start_time),
+                      at(slot.day, slot.end_time), 0)
+            for slot in record.usnavailabilityslot_set.all()
+        ]
+        games = []
+        # The live games response has no date. Map only unambiguous single-day games.
+        required = getattr(settings, "USN_PANEL_SIZE", {}).get(str(record.external_id))
+        if start.date() == end.date() and isinstance(required, int) and required > 0:
+            for game in record.usngame_set.all():
+                if game.start_time and game.end_time and game.start_time < game.end_time:
+                    games.append(JudgeSlot(f"game-{game.external_id}", at(start.date(), game.start_time),
+                                           at(start.date(), game.end_time), required, str(game.external_id)))
+        result.append(Competition(str(record.external_id), record.name,
+                                  record.metadata.get("competition_type", ""),
+                                  at(start.date(), time.min), deadline, roles, slots, games))
+    return result

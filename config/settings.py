@@ -29,7 +29,7 @@ TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
     "DIRS": [],
     "APP_DIRS": True,
-    "OPTIONS": {"context_processors": ["django.template.context_processors.request"]},
+    "OPTIONS": {"context_processors": ["django.template.context_processors.request", "django.contrib.auth.context_processors.auth"]},
 }]
 WSGI_APPLICATION = "config.wsgi.application"
 
@@ -51,3 +51,6 @@ LOGIN_URL = "/organizer/login/"
 LOGIN_REDIRECT_URL = "/organizer/"
 LOGOUT_REDIRECT_URL = "/"
 USN_EXTERNAL_ADVICE = os.environ.get("USN_EXTERNAL_ADVICE") == "1"
+
+# Approved main-panel size per imported USN competition ID.
+USN_PANEL_SIZE = __import__("json").loads(os.environ.get("USN_PANEL_SIZE", "{}"))

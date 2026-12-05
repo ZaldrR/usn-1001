@@ -21,3 +21,35 @@ tr.problem td { background: #fee2e2; }
 .hint, .counts { font-size: 13px; color: #555; }
 footer { margin-top: 32px; font-size: 12px; color: #777; }
 [hidden] { display: none !important; }
+
+html { background: #f1f5f9; }
+body { color: #14243a; line-height: 1.55; }
+.app { max-width: 1100px; padding: clamp(14px, 3vw, 36px); }
+header { background: #102746; color: white; border-radius: 16px; padding: 16px 22px; margin-bottom: 26px; }
+header .btn { color: #14243a; }
+.badge { color: #553600; }
+h2 { line-height: 1.2; margin-top: 1.4em; }
+a { color: #1649a8; text-underline-offset: 3px; }
+button, summary, select { cursor: pointer; }
+button, .btn { font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: 1px solid #a9bacd; background: white; color: #163963; }
+button:hover, summary:hover { background: #e6effb; }
+button[value="approve"], button[value="edit"], button[value="approved"] { background: #194f9c; color: white; border-color: #194f9c; }
+button[value="rejected"] { color: #982c2c; }
+:focus-visible { outline: 3px solid #337ad7; outline-offset: 3px; }
+input:not([type=checkbox]):not([type=hidden]), select, textarea { font: inherit; border: 1px solid #9aacc1; border-radius: 8px; padding: 8px; max-width: 100%; }
+.card { padding: 16px 20px; border-color: #d1dce8; border-radius: 12px; }
+summary { font-weight: 650; padding: 6px; border-radius: 6px; }
+.table-scroll { overflow-x: auto; }
+th { background: #e7eef8; }
+th, td { border-color: #d1dce8; overflow-wrap: anywhere; padding: 9px 12px; }
+details form { margin: 8px 0; }
+fieldset { min-width: 0; }
+blockquote { margin-inline: 0; padding: 8px 14px; border-left: 3px solid #91acd0; background: #f1f5fb; }
+#applications { scroll-margin-top: 16px; }
+.panel-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+[data-copy] { margin: 0 6px 12px 0; }
+.overview { display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:12px; margin:16px 0; }
+.overview > * { display:block; padding:16px; background:white; border:1px solid #d1dce8; border-radius:12px; }
+.overview a:hover { background:#e7eef8; }
+.slot-start td { border-top: 5px solid #8da5c1; }
+.slot-start td:first-child { font-weight: 700; }

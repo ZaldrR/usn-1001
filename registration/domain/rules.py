@@ -81,7 +81,7 @@ def validate_registration(
 
     mine = [
         r for r in (my_registrations or [])
-        if r.competition_id == c.id and r.status != "withdrawn"
+        if r.competition_id == c.id and r.status in ("pending", "approved")
     ]
     is_update = any(is_same_application(r, form) for r in mine)
     if not is_update and not can_combine([r.role for r in mine], form.role):

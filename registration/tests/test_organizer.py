@@ -33,7 +33,7 @@ class OrganizerTests(TestCase):
         self.assertContains(page, "old@example.org")
         item = page.context["advice"][0]
         data = {"case": item["key"], "choice": item["options"][0]["key"]}
-        self.assertContains(self.client.post(url, data), "Выбрано для связи")
+        self.assertContains(self.client.post(url, data), "Отмечен для связи")
         self.assertEqual(self.client.post(url, dict(data, choice="bad")).status_code, 400)
         with self.settings(USN_JUDGE_HISTORY={}):
             self.assertEqual(self.client.post(url, data).status_code, 400)
@@ -75,7 +75,7 @@ class OrganizerTests(TestCase):
 
     def test_contact_scenarios(self):
         from types import SimpleNamespace
-        def voter(email, status="submitted"):
+        def voter(email, status="pending"):
             return SimpleNamespace(profile=SimpleNamespace(email=email), role="Voter", status=status)
 
         for number, title, before, after, past, excluded, expected in [
@@ -101,7 +101,7 @@ class OrganizerTests(TestCase):
                 main = {r.slot_id: [] for r in rows}
                 main["parallel"] = ["busy"]
                 reserve = {r.slot_id: None for r in rows}
-                regs = [voter("a"), voter("b"), voter("busy"), voter("x","withdrawn")]
+                regs = [voter("a"), voter("b"), voter("busy"), voter("x","cancelled")]
                 result = recommendations(rows,main,reserve,regs,{},past,{"target":excluded})
                 item = result[1 if number == 44 else 0]
                 self.assertEqual([o["email"] for o in item["options"]],expected)

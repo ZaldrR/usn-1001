@@ -1,0 +1,10 @@
+{% extends "registration/base.html" %}
+{% block content %}
+<h1>Мои заявки</h1>
+{% for application in applications %}
+<p>{{ application.competition_id }} · {{ application.get_role_display }} · {{ application.get_status_display }}</p>
+{% if application.status == "pending" or application.status == "approved" %}
+<form method="post" action="{% url 'cancel_application' application.pk %}">{% csrf_token %}<button>Отменить заявку</button></form>
+{% endif %}
+{% empty %}<p>Заявок пока нет.</p>{% endfor %}
+{% endblock %}

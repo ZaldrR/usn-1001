@@ -33,6 +33,7 @@ class Competition:
     ends_at: datetime
     roles: list[RoleRegistration] = field(default_factory=list)
     judge_slots: list[JudgeSlot] = field(default_factory=list)
+    games: list[JudgeSlot] | None = None
 
 
 @dataclass
@@ -61,4 +62,4 @@ class RegistrationData:
     judge_slot_ids: list[str] = field(default_factory=list)  # только Судья
     advised_player_email: str = ""  # только Секундант
     team_partner_email: str = ""  # только Игрок в командном формате
-    status: str = "submitted"  # submitted | accepted | withdrawn
+    status: str = "pending"  # pending | approved | rejected | cancelled

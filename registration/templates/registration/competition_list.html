@@ -1,5 +1,6 @@
 {% extends "registration/base.html" %}
 {% block content %}
+<p><a href="{% url 'verify_email' %}">Подтвердить почту USN</a> · <a href="{% url 'my_applications' %}">Мои заявки</a></p>
 <h2>Соревнования с открытой регистрацией</h2>
 {% for it in items %}
 <div class="card">

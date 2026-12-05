@@ -31,7 +31,7 @@ class RegistrationForm(forms.Form):
         self.competition = competition
         self.fields["role"].choices = [("", "— выберите —")] + [(r, ROLE_LABEL[r]) for r in roles]
         self.fields["judge_slot_ids"].choices = [
-            (s.id, f"{s.start:%d.%m} · {s.start:{TIME}}–{s.end:{TIME}} UTC") for s in competition.judge_slots
+            (s.id, f"{s.start:%d.%m.%Y} · {s.start:{TIME}}–{s.end:{TIME}} UTC") for s in competition.judge_slots
         ]
 
     def profile_fields(self):

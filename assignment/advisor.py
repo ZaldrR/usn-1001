@@ -46,7 +46,7 @@ def recommendations(rows, assignments, reserves, regs, ratings, history, rules):
                     continue
                 minutes = int((end - start).total_seconds() / 60)
                 direction = "остаться ещё" if adjacent.end == row.start else "прийти раньше"
-                basis = f"Соседнее окно. Можно попросить {direction} на {minutes} мин."
+                basis = f"Соседнее окно {adjacent.start.astimezone(timezone.utc):%H:%M}–{adjacent.end.astimezone(timezone.utc):%H:%M} UTC. Можно попросить {direction} на {minutes} мин."
                 question = f"Сможете {direction} на {minutes} мин. и подтвердить участие"
                 priority = 0
             else:
@@ -62,7 +62,7 @@ def recommendations(rows, assignments, reserves, regs, ratings, history, rules):
             options.append(dict(email=email, basis=basis, message=message,
                                 priority=priority, score=score, key=fingerprint([email, message, basis])))
         options.sort(key=contact_priority)
-        item = dict(title=f"{row.match_id or row.slot_id} · {interval}", role=role,
+        item = dict(slot_id=row.slot_id, title=f"{row.match_id or row.slot_id} · {interval}", role=role,
                     problem=f"Открытых мест для роли {role}: {missing}. Проверьте квалификацию и запросите согласие.",
                     options=options)
         item["key"] = fingerprint(item)
