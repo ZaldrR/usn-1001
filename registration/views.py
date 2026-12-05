@@ -92,6 +92,7 @@ def organizer(request):
     schedule, counts, advice, regs = [], [], [], []
     application_rows = []
     notice = ""
+    explanation = []
     if c:
         application_rows = list(Registration.objects.filter(competition_id=c.id))
         slots = {slot.id: slot for slot in c.judge_slots}
@@ -158,6 +159,7 @@ def organizer(request):
             return True
 
         auto_main, auto_reserves = assignments, reserves
+        had_saved = saved_schedule is not None
         if saved_schedule:
             if valid(saved_schedule.assignments, saved_schedule.reserves):
                 assignments, reserves = saved_schedule.assignments, saved_schedule.reserves
@@ -172,7 +174,7 @@ def organizer(request):
             if not rows:
                 return HttpResponseBadRequest("Нет окон для сохранения.")
             if action == "rebuild":
-                if request.POST.get("confirm_rebuild") != "yes":
+                if had_saved and request.POST.get("confirm_rebuild") != "yes":
                     return HttpResponseBadRequest("Подтвердите замену состава.")
                 assignments, reserves = auto_main, auto_reserves
             if action == "edit":
@@ -202,7 +204,30 @@ def organizer(request):
                                  rules)
         for item in advice:
             item["key"] = fingerprint([c.id, item["key"], assignments, reserves])
-        if request.method == "POST":
+        if request.method == "POST" and action == "explain" and settings.USN_EXTERNAL_ADVICE:
+            from assignment.benchmark.gigachat_client import complete_advice
+            facts = [
+                "Сначала алгоритм обрабатывает окна с меньшим числом доступных одобренных судей.",
+                "Из свободных кандидатов алгоритм предпочитает судей с известной и более высокой оценкой.",
+                "После основных назначений алгоритм подбирает резерв. Пересекающиеся назначения исключаются.",
+            ]
+            facts.append(
+                f"В текущем составе занято {sum(map(len, assignments.values()))} из "
+                f"{sum(row.required for row in rows)} основных мест."
+            )
+            try:
+                answer = complete_advice(
+                    'Упорядочи пункты для объяснения работы алгоритма. Верни JSON {"order":[1,2,3,4]}. '
+                    + " ".join(f"{index}. {fact}" for index, fact in enumerate(facts, 1))
+                )
+                order = answer["order"]
+                if isinstance(order, list) and sorted(order) == [1, 2, 3, 4] and all(type(i) is int for i in order):
+                    explanation = [facts[i - 1] for i in order]
+                else:
+                    explanation = facts
+            except (OSError, RuntimeError, ValueError, TypeError, KeyError):
+                explanation = facts
+        elif request.method == "POST":
             selected = next((item for item in advice if item["key"] == request.POST.get("case")), None)
             if selected is None:
                 return HttpResponseBadRequest("Расстановка изменилась. Обновите страницу.")
@@ -237,6 +262,32 @@ def organizer(request):
             application for application in application_rows
             if application.role == "Voter" and application.status == "pending"
         ]
+        # Preview each approval against the same automatic baseline.
+        from copy import deepcopy
+
+        previews = {}
+        baseline = sum(map(len, auto_main.values()))
+        baseline_matches = {
+            r.match_id or r.slot_id for r in rows if auto_reserves[r.slot_id]
+        }
+        for application in pending:
+            candidate_rows = deepcopy(rows)
+            email = application.email.strip().lower()
+            for candidate_row in candidate_rows:
+                if email in rules.get(candidate_row.slot_id, ()):
+                    continue
+                if any(
+                    window.start <= candidate_row.start and candidate_row.end <= window.end
+                    if c.games is not None else window.id == candidate_row.slot_id
+                    for window in application.available_windows
+                ) and email not in candidate_row.judges:
+                    candidate_row.judges.append(email)
+            proposed = assign_judges(candidate_rows, ratings)
+            proposed_reserve = assign_reserves(candidate_rows, proposed, ratings, max_per_match=limit)
+            covered = {r.match_id or r.slot_id for r in rows if proposed_reserve[r.slot_id]}
+            previews[application.pk] = (proposed, proposed_reserve, sum(map(len, proposed.values())) - baseline,
+                                        len(covered) - len(baseline_matches))
+
         for index, (row, _, _, _) in enumerate(schedule, 1):
             row.shortage = max(0, row.required - len(assignments[row.slot_id]))
             row.anchor = f"slot-{index}"
@@ -248,6 +299,16 @@ def organizer(request):
                     for window in application.available_windows
                 )
             ]
+            row.approval_suggestions = []
+            for application in row.pending_applications:
+                proposed, backup, main_gain, reserve_gain = previews[application.pk]
+                key = row.slot_id
+                if (len(proposed[key]) > len(auto_main[key]) or (backup[key] and not auto_reserves[key])) and (
+                    (main_gain > 0 and reserve_gain >= 0) or (main_gain >= 0 and reserve_gain > 0)
+                ):
+                    row.approval_suggestions.append({
+                        "application": application, "main_gain": main_gain, "reserve_gain": reserve_gain,
+                    })
             row.advice_items = [item for item in advice if item["slot_id"] == row.slot_id]
         counts = [(ROLE_LABEL[role], sum(1 for r in regs if r.role == role and r.status in ("pending", "approved")))
                   for role in ROLE_LABEL]
@@ -259,4 +320,4 @@ def organizer(request):
                        advisers=[a for a in application_rows if a.role == "Adviser" and a.status == "approved"],
                        pending_count=sum(r.status == "pending" for r in application_rows),
                        problem_count=sum(len(main) < row.required or missing for row, main, _, missing in schedule),
-                       has_saved=bool(c and saved_schedule), schedule_approved=bool(c and saved_schedule and saved_schedule.approved), applications=sorted(application_rows, key=lambda item: item.status != 'pending'), counts=counts, tab="organizer", advice=advice, active_advice=request.POST.get("case"), notice=notice, external=settings.USN_EXTERNAL_ADVICE))
+                       has_saved=bool(c and had_saved), schedule_approved=bool(c and saved_schedule and saved_schedule.approved), applications=sorted(application_rows, key=lambda item: item.status != 'pending'), counts=counts, tab="organizer", advice=advice, explanation=explanation, active_advice=request.POST.get("case"), notice=notice, external=settings.USN_EXTERNAL_ADVICE))

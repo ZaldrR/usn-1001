@@ -16,14 +16,24 @@
 <a href="#schedule-table" data-filter-slots><strong>{{ problem_count }}</strong><br>Окна с дефицитом</a>
 </div>
 <p class="counts">Заявки: {% for label, n in counts %}{{ label }} — {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
-<div id="schedule-table" class="toolbar">
-<label><input type="checkbox" id="only-problems"> Только окна с дефицитом</label>
-{% if has_saved and perms.registration.change_registration %}
-<details><summary>Пересчитать состав</summary>
+{% if perms.registration.change_registration %}
+<section class="card">
+<h2>Автоматическая расстановка</h2>
 <form method="post">{% csrf_token %}
-<label><input type="checkbox" name="confirm_rebuild" value="yes" required> Заменить сохранённый состав и ручные правки новым черновиком</label>
-<button name="schedule_action" value="rebuild">Пересчитать по одобренным заявкам</button></form></details>
-{% endif %}</div>
+{% if has_saved %}<label><input type="checkbox" name="confirm_rebuild" value="yes" required> Заменить сохранённый состав и ручные правки новым черновиком</label>{% endif %}
+<button class="btn primary" name="schedule_action" value="rebuild">Собрать черновик</button></form>
+</section>
+{% endif %}
+<details class="card" {% if explanation %}open{% endif %}><summary>Как построена расстановка</summary>
+{% if external %}
+<form method="post" action="#schedule">{% csrf_token %}<button name="schedule_action" value="explain">Попросить GigaChat объяснить расстановку</button></form>
+{% endif %}
+{% if explanation %}<ol>{% for fact in explanation %}<li>{{ fact }}</li>{% endfor %}</ol>{% else %}
+<p>Алгоритм начинает с окон, где меньше доступных одобренных судей. Среди свободных кандидатов он предпочитает известную и более высокую оценку. При равных оценках учитывает число уже назначенных окон, затем сортирует по адресу почты. Резерв подбирается после основных назначений. Судья не получает пересекающиеся назначения. Один резервный судья может страховать несколько коллегий своего поединка.</p>{% endif %}
+<p>В текущем составе окон с дефицитом — {{ problem_count }}. В таблице видно, сколько основных судей не хватает и где требуется резерв. Сохранённый состав может включать ручные правки организатора.</p>
+</details>
+<div id="schedule-table" class="toolbar">
+<label><input type="checkbox" id="only-problems"> Только окна с дефицитом</label></div>
 <p hidden id="no-problems">Все окна укомплектованы.</p>
 <div class="table-scroll"><table>
   <thead><tr><th>Слот</th><th>Доступно</th><th>Нужно</th><th>Основные</th><th>Резерв</th></tr></thead>
@@ -56,6 +66,14 @@
     <tr><td colspan="5">
       <details open><summary>Ждут решения · {{ r.pending_applications|length }}</summary>
         <p class="hint">Одобрение действует на всю заявку. Судья станет доступен для расстановки во всех выбранных окнах.</p>
+        {% for hint in r.approval_suggestions %}
+        <p><strong>{{ hint.application.first_name }} {{ hint.application.last_name }} · {{ hint.application.email }}</strong>
+        Если одобрить эту заявку и пересчитать черновик, расчёт показывает
+        {% if hint.main_gain %}+{{ hint.main_gain }} основных назначений{% endif %}
+        {% if hint.main_gain and hint.reserve_gain %} и {% endif %}
+        {% if hint.reserve_gain %}+{{ hint.reserve_gain }} поединков или отдельных окон с резервом{% endif %}.
+        Оценка сделана для этой заявки отдельно.</p>
+        {% endfor %}
         {% for application in r.pending_applications %}
         <form method="post" action="{% url 'decide_application' application.pk %}">
           {% csrf_token %}<input type="hidden" name="return_slot" value="{{ r.anchor }}">
