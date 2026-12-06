@@ -7,7 +7,7 @@
 {% else %}
   {% if saved %}<p class="ok">Заявка №{{ saved.id }} сохранена, статус: «{{ saved.get_status_display|lower }}». <a href="{% url 'my_applications' %}">Посмотреть мои заявки</a></p>{% endif %}
   {% if errors %}<ul class="error">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-  <form class="card entry" method="post">
+  {% if not saved %}<form class="card entry" method="post">
     {% csrf_token %}
     <label>{{ form.role.label }} {{ form.role }}</label>
     {% for field in form.profile_fields %}<label>{{ field.label }} {{ field }}</label>{% endfor %}
@@ -16,8 +16,9 @@
     {% if c.format == "team" %}<label class="only-player">{{ form.team_partner_email.label }} {{ form.team_partner_email }}</label>{% endif %}
     <label class="check">{{ form.consent_personal_data }} {{ form.consent_personal_data.label }}</label>
     <label class="check">{{ form.consent_photo_video }} {{ form.consent_photo_video.label }}</label>
+    <p>Проверьте данные. После отправки изменить заявку нельзя, даже пока она на рассмотрении.</p>
     <button class="btn primary" type="submit">Отправить заявку</button>
-  </form>
+  </form>{% endif %}
 {% endif %}
 {% endblock %}
 {% block scripts %}

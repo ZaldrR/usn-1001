@@ -1,6 +1,6 @@
 {% extends "registration/base.html" %}
 {% block content %}
-<h1>Мои заявки</h1>{% if use_mocks %}<p>Здесь видны тестовые заявки из текущей сессии браузера.</p>{% endif %}
+<h1>Мои заявки</h1><p>После отправки изменить заявку нельзя. До или после одобрения её можно отменить. Повторная подача той же заявки пока недоступна.</p>{% if use_mocks %}<p>Здесь видны тестовые заявки из текущей сессии браузера.</p>{% endif %}
 {% for application in applications %}
 <article class="card"><p>{{ application.title }} · {{ application.get_role_display }} · {{ application.get_status_display }}</p>
 {% if application.status == "pending" or application.status == "approved" %}

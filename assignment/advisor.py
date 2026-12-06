@@ -40,6 +40,8 @@ def recommendations(rows, assignments, reserves, regs, ratings, history, rules):
                     blocked.update(rules.get(panel.slot_id, []))
         for email in sorted((active | (set(history) - registered)) - busy - blocked):
             if email in active:
+                if email in row.judges:
+                    continue
                 adjacent = next((s for s in rows if email in s.judges and
                                  (s.end == row.start or s.start == row.end)), None)
                 if not adjacent:

@@ -58,6 +58,78 @@
         "end": "2027-03-13T16:00:00Z",
         "requiredJudges": 7
       }
+    ],
+    "games": [
+      {
+        "id": "game-1",
+        "matchId": "1",
+        "start": "2027-03-13T06:00:00Z",
+        "end": "2027-03-13T07:00:00Z",
+        "requiredJudges": 7
+      },
+      {
+        "id": "game-2",
+        "matchId": "2",
+        "start": "2027-03-13T07:00:00Z",
+        "end": "2027-03-13T08:00:00Z",
+        "requiredJudges": 7
+      },
+      {
+        "id": "game-3",
+        "matchId": "3",
+        "start": "2027-03-13T08:00:00Z",
+        "end": "2027-03-13T09:00:00Z",
+        "requiredJudges": 7
+      },
+      {
+        "id": "game-4",
+        "matchId": "4",
+        "start": "2027-03-13T09:00:00Z",
+        "end": "2027-03-13T10:00:00Z",
+        "requiredJudges": 7
+      },
+      {
+        "id": "game-5",
+        "matchId": "5",
+        "start": "2027-03-13T10:00:00Z",
+        "end": "2027-03-13T11:00:00Z",
+        "requiredJudges": 7
+      },
+      {
+        "id": "game-6",
+        "matchId": "6",
+        "start": "2027-03-13T11:00:00Z",
+        "end": "2027-03-13T12:00:00Z",
+        "requiredJudges": 7
+      },
+      {
+        "id": "game-7",
+        "matchId": "7",
+        "start": "2027-03-13T12:00:00Z",
+        "end": "2027-03-13T13:00:00Z",
+        "requiredJudges": 7
+      },
+      {
+        "id": "game-8",
+        "matchId": "8",
+        "start": "2027-03-13T13:00:00Z",
+        "end": "2027-03-13T14:00:00Z",
+        "requiredJudges": 7
+      },
+      {
+        "id": "game-9",
+        "matchId": "9",
+        "start": "2027-03-13T14:00:00Z",
+        "end": "2027-03-13T15:00:00Z",
+        "requiredJudges": 7
+      },
+      {
+        "id": "game-10",
+        "matchId": "10",
+        "start": "2027-03-13T15:00:00Z",
+        "end": "2027-03-13T16:00:00Z",
+        "requiredJudges": 7
+      }
     ]
   },
   {
@@ -102,6 +174,50 @@
         "end": "2027-06-12T13:00:00Z",
         "requiredJudges": 6
       }
+    ],
+    "games": [
+      {
+        "id": "game-1",
+        "matchId": "1",
+        "start": "2027-06-12T07:00:00Z",
+        "end": "2027-06-12T08:00:00Z",
+        "requiredJudges": 6
+      },
+      {
+        "id": "game-2",
+        "matchId": "2",
+        "start": "2027-06-12T08:00:00Z",
+        "end": "2027-06-12T09:00:00Z",
+        "requiredJudges": 6
+      },
+      {
+        "id": "game-3",
+        "matchId": "3",
+        "start": "2027-06-12T09:00:00Z",
+        "end": "2027-06-12T10:00:00Z",
+        "requiredJudges": 6
+      },
+      {
+        "id": "game-4",
+        "matchId": "4",
+        "start": "2027-06-12T10:00:00Z",
+        "end": "2027-06-12T11:00:00Z",
+        "requiredJudges": 6
+      },
+      {
+        "id": "game-5",
+        "matchId": "5",
+        "start": "2027-06-12T11:00:00Z",
+        "end": "2027-06-12T12:00:00Z",
+        "requiredJudges": 6
+      },
+      {
+        "id": "game-6",
+        "matchId": "6",
+        "start": "2027-06-12T12:00:00Z",
+        "end": "2027-06-12T13:00:00Z",
+        "requiredJudges": 6
+      }
     ]
   },
   {
@@ -137,6 +253,36 @@
       {
         "id": "2027-08-21-s2",
         "start": "2027-08-21T11:00:00Z",
+        "end": "2027-08-21T14:00:00Z",
+        "requiredJudges": 10
+      }
+    ],
+    "games": [
+      {
+        "id": "game-1",
+        "matchId": "1",
+        "start": "2027-08-21T08:00:00Z",
+        "end": "2027-08-21T09:30:00Z",
+        "requiredJudges": 10
+      },
+      {
+        "id": "game-2",
+        "matchId": "2",
+        "start": "2027-08-21T09:30:00Z",
+        "end": "2027-08-21T11:00:00Z",
+        "requiredJudges": 10
+      },
+      {
+        "id": "game-3",
+        "matchId": "3",
+        "start": "2027-08-21T11:00:00Z",
+        "end": "2027-08-21T12:30:00Z",
+        "requiredJudges": 10
+      },
+      {
+        "id": "game-4",
+        "matchId": "4",
+        "start": "2027-08-21T12:30:00Z",
         "end": "2027-08-21T14:00:00Z",
         "requiredJudges": 10
       }

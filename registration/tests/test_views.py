@@ -24,7 +24,7 @@ class ViewTests(TestCase):
         self.client.post(URL, JUDGE)
         self.client.post(URL, {**JUDGE, "judge_slot_ids": ["2027-03-13-s2"]})
         self.assertEqual(Registration.objects.count(), 1)
-        self.assertEqual(Registration.objects.get().judge_slot_ids, ["2027-03-13-s2"])
+        self.assertEqual(Registration.objects.get().judge_slot_ids, JUDGE["judge_slot_ids"])
 
     def test_invalid_form_shows_errors(self):
         r = self.client.post(URL, {"role": "Voter"})

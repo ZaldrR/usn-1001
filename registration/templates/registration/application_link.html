@@ -1,0 +1,8 @@
+<div class="candidate">
+  <div><strong>{{ p.application.first_name }} {{ p.application.last_name }}</strong>
+    {% if p.one_each %}<p>После одобрения и пересчёта {% if p.main == 1 %}в одной игре появится ещё один основной судья{% else %}в каждой из {{ p.main }} игр появится ещё один основной судья{% endif %}.</p>{% elif p.main %}<p>После одобрения и пересчёта удастся закрыть ещё {{ p.main }} мест в основном составе.</p>{% endif %}
+    {% if p.reserve %}<p>Дополнительные игры с резервным судьёй — {{ p.reserve }}.</p>{% endif %}
+    <div class="times">{% for period in p.periods %}<a href="#{{ period.games.0.anchor }}">{{ period.start|date:"d.m.Y" }} · {{ period.start|date:"H:i" }}–{{ period.end|date:"H:i" }} UTC</a>{% endfor %}</div>
+  </div>
+  {% if perms.registration.change_registration %}<a class="btn {% if p == focus %}primary{% endif %}" href="#application-{{ p.application.pk }}">Открыть заявку №{{ p.application.pk }}</a>{% endif %}
+</div>

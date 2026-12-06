@@ -18,9 +18,20 @@ def _ctx(**kw):
     return {"use_mocks": settings.USN_USE_MOCKS, **kw}
 
 
+def _valid_competitions():
+    result = []
+    for competition in usn_client.get_open_competitions():
+        try:
+            available_roles(competition)
+        except ConfigError:
+            continue
+        result.append(competition)
+    return result
+
+
 def competition_list(request):
     """Шаг участника 1: список соревнований с открытой регистрацией."""
-    comps = usn_client.get_open_competitions()
+    comps = _valid_competitions()
     items = [{
         "c": c, "format": FORMAT_LABEL.get(c.format, c.format),
         "open_roles": ", ".join(ROLE_LABEL[r.role] for r in c.roles if r.is_open) or "нет",
@@ -42,7 +53,7 @@ def register(request, competition_id):
         request.session["registration_return"] = request.path
         return redirect("verify_email")
     errors, saved = [], None
-    form = RegistrationForm(request.POST or None, competition=c, roles=roles)
+    form = RegistrationForm(request.POST if request.method == "POST" else None, competition=c, roles=roles)
     if not settings.USN_USE_MOCKS:
         form.fields["email"].disabled = True
         form.initial["email"] = request.session["verified_email"]
@@ -53,20 +64,10 @@ def register(request, competition_id):
             return redirect("verify_email")
         mine = list(Registration.objects.filter(competition_id=c.id, email__iexact=email))
         errors = validate_registration(data, c, [r.to_data() for r in mine])
-        if any(is_same_application(r.to_data(), data) and r.status != "pending" for r in mine):
-            errors.append("Эта заявка уже обработана. Повторная подача пока недоступна.")
+        if any(is_same_application(r.to_data(), data) for r in mine):
+            errors.append("Такая заявка уже подана. Изменить её после отправки нельзя.")
         if not errors:
-            existing = next((r for r in mine if is_same_application(r.to_data(), data)), None)
-            if existing and settings.USN_USE_MOCKS and existing.pk not in request.session.get("demo_ids", []):
-                errors.append("Заявка уже создана в другой сессии. Для теста используйте другой адрес.")
-            elif existing:  # повторная регистрация = обновление той же заявки (критерий 8)
-                for k, v in Registration.fields_from_data(data).items():
-                    setattr(existing, k, v)
-                existing.save()
-                saved = existing
-            else:
-                saved = Registration.objects.create(**Registration.fields_from_data(data))
-
+            saved = Registration.objects.create(**Registration.fields_from_data(data))
             if saved and settings.USN_USE_MOCKS and saved.pk not in request.session.get("demo_ids", []):
                 request.session["demo_ids"] = [*request.session.get("demo_ids", []), saved.pk]
     elif request.method == "POST":
@@ -86,13 +87,17 @@ from assignment.advisor import fingerprint, recommendations, rank_options
 @permission_required("registration.view_registration", raise_exception=True)
 def organizer(request):
     """Карта доступности, жадная расстановка и выгрузка H-07."""
-    comps = usn_client.get_open_competitions()
+    comps = _valid_competitions()
     selected = request.GET.get("competition") or (comps[0].id if comps else "")
     c = next((x for x in comps if x.id == selected), None)
     schedule, counts, advice, regs = [], [], [], []
     application_rows = []
     notice = ""
-    explanation = []
+    explanation = None
+    analysis_error = ""
+    priorities = []
+    gaps = []
+    focus = None
     if c:
         application_rows = list(Registration.objects.filter(competition_id=c.id))
         slots = {slot.id: slot for slot in c.judge_slots}
@@ -172,7 +177,7 @@ def organizer(request):
                 from django.core.exceptions import PermissionDenied
                 raise PermissionDenied
             if not rows:
-                return HttpResponseBadRequest("Нет окон для сохранения.")
+                return HttpResponseBadRequest("Нет игр для сохранения.")
             if action == "rebuild":
                 if had_saved and request.POST.get("confirm_rebuild") != "yes":
                     return HttpResponseBadRequest("Подтвердите замену состава.")
@@ -180,7 +185,7 @@ def organizer(request):
             if action == "edit":
                 slot = request.POST.get("slot")
                 if slot not in assignments:
-                    return HttpResponseBadRequest("Окно не найдено.")
+                    return HttpResponseBadRequest("Игра не найдена.")
                 assignments[slot] = request.POST.getlist("main")
                 reserves[slot] = request.POST.get("reserve") or None
             if not valid(assignments, reserves):
@@ -204,35 +209,12 @@ def organizer(request):
                                  rules)
         for item in advice:
             item["key"] = fingerprint([c.id, item["key"], assignments, reserves])
-        if request.method == "POST" and action == "explain" and settings.USN_EXTERNAL_ADVICE:
-            from assignment.benchmark.gigachat_client import complete_advice
-            facts = [
-                "Сначала алгоритм обрабатывает окна с меньшим числом доступных одобренных судей.",
-                "Из свободных кандидатов алгоритм предпочитает судей с известной и более высокой оценкой.",
-                "После основных назначений алгоритм подбирает резерв. Пересекающиеся назначения исключаются.",
-            ]
-            facts.append(
-                f"В текущем составе занято {sum(map(len, assignments.values()))} из "
-                f"{sum(row.required for row in rows)} основных мест."
-            )
-            try:
-                answer = complete_advice(
-                    'Упорядочи пункты для объяснения работы алгоритма. Верни JSON {"order":[1,2,3,4]}. '
-                    + " ".join(f"{index}. {fact}" for index, fact in enumerate(facts, 1))
-                )
-                order = answer["order"]
-                if isinstance(order, list) and sorted(order) == [1, 2, 3, 4] and all(type(i) is int for i in order):
-                    explanation = [facts[i - 1] for i in order]
-                else:
-                    explanation = facts
-            except (OSError, RuntimeError, ValueError, TypeError, KeyError):
-                explanation = facts
-        elif request.method == "POST":
+        if request.method == "POST" and action != "explain":
             selected = next((item for item in advice if item["key"] == request.POST.get("case")), None)
             if selected is None:
                 return HttpResponseBadRequest("Расстановка изменилась. Обновите страницу.")
             if request.POST.get("rank") and settings.USN_EXTERNAL_ADVICE:
-                notice = rank_options(selected)
+                selected["rank_notice"] = rank_options(selected)
             elif request.POST.get("clear_choice") and request.session.get(
                 "advice_" + selected["key"]
             ) == request.POST["clear_choice"]:
@@ -240,7 +222,7 @@ def organizer(request):
                 notice = "Отметка для связи снята."
             elif request.POST.get("choice") in [o["key"] for o in selected["options"]]:
                 request.session["advice_" + selected["key"]] = request.POST["choice"]
-                notice = "Выбран черновик обращения. Слот открыт до подтверждения доступности."
+                notice = "Выбран черновик обращения. Назначение не изменилось. Дождитесь согласия судьи."
             else:
                 return HttpResponseBadRequest("Проверьте вариант обращения.")
             if request.headers.get("Accept") == "application/json" and (
@@ -265,6 +247,7 @@ def organizer(request):
         # Preview each approval against the same automatic baseline.
         from copy import deepcopy
 
+        all_rows = deepcopy(rows)
         previews = {}
         baseline = sum(map(len, auto_main.values()))
         baseline_matches = {
@@ -273,7 +256,7 @@ def organizer(request):
         for application in pending:
             candidate_rows = deepcopy(rows)
             email = application.email.strip().lower()
-            for candidate_row in candidate_rows:
+            for candidate_row, combined in zip(candidate_rows, all_rows):
                 if email in rules.get(candidate_row.slot_id, ()):
                     continue
                 if any(
@@ -282,34 +265,57 @@ def organizer(request):
                     for window in application.available_windows
                 ) and email not in candidate_row.judges:
                     candidate_row.judges.append(email)
+                    if email not in combined.judges:
+                        combined.judges.append(email)
             proposed = assign_judges(candidate_rows, ratings)
             proposed_reserve = assign_reserves(candidate_rows, proposed, ratings, max_per_match=limit)
             covered = {r.match_id or r.slot_id for r in rows if proposed_reserve[r.slot_id]}
             previews[application.pk] = (proposed, proposed_reserve, sum(map(len, proposed.values())) - baseline,
                                         len(covered) - len(baseline_matches))
 
+        all_main = assign_judges(all_rows, ratings)
+        all_backup = assign_reserves(all_rows, all_main, ratings, max_per_match=limit)
+        covered_after = {r.match_id or r.slot_id for r in rows if all_backup[r.slot_id]}
         for index, (row, _, _, _) in enumerate(schedule, 1):
+            row.needs_backup = (row.match_id or row.slot_id) not in covered_after
+            row.windows = [w for w in c.judge_slots if w.start <= row.start and row.end <= w.end]
+            row.reserve_missing = reserves[row.slot_id] is None and row.match_id not in covered_matches
+            row.projected = len(all_main[row.slot_id])
+            row.remaining = max(0, row.required - len(all_main[row.slot_id]))
             row.shortage = max(0, row.required - len(assignments[row.slot_id]))
             row.anchor = f"slot-{index}"
             row.pending_applications = [
                 application for application in pending
-                if any(
+                if application.email.strip().lower() not in rules.get(row.slot_id, ())
+                and any(
                     window.start <= row.start and row.end <= window.end
                     if c.games is not None else window.id == row.slot_id
                     for window in application.available_windows
                 )
             ]
-            row.approval_suggestions = []
-            for application in row.pending_applications:
-                proposed, backup, main_gain, reserve_gain = previews[application.pk]
-                key = row.slot_id
-                if (len(proposed[key]) > len(auto_main[key]) or (backup[key] and not auto_reserves[key])) and (
-                    (main_gain > 0 and reserve_gain >= 0) or (main_gain >= 0 and reserve_gain > 0)
-                ):
-                    row.approval_suggestions.append({
-                        "application": application, "main_gain": main_gain, "reserve_gain": reserve_gain,
-                    })
             row.advice_items = [item for item in advice if item["slot_id"] == row.slot_id]
+        from .forecast import group_games
+        gaps = group_games([r for r in rows if r.remaining or r.needs_backup], forecast=True)
+        for application in pending:
+            proposed, backup, main_gain, reserve_gain = previews[application.pk]
+            if min(main_gain, reserve_gain) < 0 or main_gain + reserve_gain == 0:
+                continue
+            improved = [r for r in rows if len(proposed[r.slot_id]) > len(auto_main[r.slot_id])
+                        or (backup[r.slot_id] and not auto_reserves[r.slot_id])]
+            priorities.append(dict(application=application, main=main_gain, reserve=reserve_gain,
+                                   games=improved, one_each=bool(main_gain) and all(
+                                       len(proposed[r.slot_id]) == len(auto_main[r.slot_id]) + 1
+                                       for r in improved) and len(improved) == main_gain,
+                                   periods=group_games(improved), rating=ratings.get(application.email.strip().lower())))
+        priorities.sort(key=lambda p: (-p["main"], -p["reserve"], p["application"].pk))
+        if action == "explain" and settings.USN_EXTERNAL_ADVICE:
+            from assignment.brief import choose_focus
+            explanation = choose_focus(priorities, rows)
+            if not explanation:
+                analysis_error = "Не удалось получить проверенный ответ ИИ. Попробуйте ещё раз. Расстановка не изменилась."
+        if priorities:
+            focus = priorities[0]
+            priorities = [p for p in priorities if p is not focus]
         counts = [(ROLE_LABEL[role], sum(1 for r in regs if r.role == role and r.status in ("pending", "approved")))
                   for role in ROLE_LABEL]
     elif request.GET.get("export") == "h07":
@@ -320,4 +326,4 @@ def organizer(request):
                        advisers=[a for a in application_rows if a.role == "Adviser" and a.status == "approved"],
                        pending_count=sum(r.status == "pending" for r in application_rows),
                        problem_count=sum(len(main) < row.required or missing for row, main, _, missing in schedule),
-                       has_saved=bool(c and had_saved), schedule_approved=bool(c and saved_schedule and saved_schedule.approved), applications=sorted(application_rows, key=lambda item: item.status != 'pending'), counts=counts, tab="organizer", advice=advice, explanation=explanation, active_advice=request.POST.get("case"), notice=notice, external=settings.USN_EXTERNAL_ADVICE))
+                       has_saved=bool(c and had_saved), schedule_approved=bool(c and saved_schedule and saved_schedule.approved), applications=sorted(application_rows, key=lambda item: item.status != 'pending'), counts=counts, tab="organizer", advice=advice, priorities=priorities, focus=focus, analysis_error=analysis_error, gaps=gaps, explanation=explanation, active_advice=request.POST.get("case"), notice=notice, external=settings.USN_EXTERNAL_ADVICE))

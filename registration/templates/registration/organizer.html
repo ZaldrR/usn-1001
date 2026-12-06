@@ -13,7 +13,7 @@
 <div class="overview">
 <div><strong>{{ c.title }}</strong><br>{{ c.starts_at|date:"d.m.Y" }} · {% if schedule_approved %}Утверждено{% else %}Черновик{% endif %}</div>
 {% if perms.registration.change_registration %}<a href="#applications" data-filter-pending><strong>{{ pending_count }}</strong><br>Заявки на рассмотрении</a>{% endif %}
-<a href="#schedule-table" data-filter-slots><strong>{{ problem_count }}</strong><br>Окна с дефицитом</a>
+<a href="#schedule-table" data-filter-slots><strong>{{ problem_count }}</strong><br>Игры с дефицитом</a>
 </div>
 <p class="counts">Заявки: {% for label, n in counts %}{{ label }} — {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
 {% if perms.registration.change_registration %}
@@ -24,23 +24,79 @@
 <button class="btn primary" name="schedule_action" value="rebuild">Собрать черновик</button></form>
 </section>
 {% endif %}
-<details class="card" {% if explanation %}open{% endif %}><summary>Как построена расстановка</summary>
-{% if external %}
-<form method="post" action="#schedule">{% csrf_token %}<button name="schedule_action" value="explain">Попросить GigaChat объяснить расстановку</button></form>
+{% if schedule %}
+<section class="card plan" id="analysis">
+  <div class="toolbar"><h3>С чего начать</h3>
+  {% if external and problem_count %}
+  <form method="post" action="#analysis" data-ai-form>{% csrf_token %}
+    <input type="hidden" name="schedule_action" value="explain">
+    <button type="submit" data-ai-button>Получить разбор ИИ</button>
+  </form>{% endif %}</div>
+  <div id="ai-analysis" aria-live="polite">
+    {% if explanation %}
+    <section class="ai-result" data-ai-result>
+      <h4>Разбор ИИ</h4>
+      {% if explanation.application %}
+      <p>{% if explanation.application.pk == focus.application.pk %}Выбор ИИ совпал с расчётом.{% else %}ИИ выбрал другую заявку с таким же общим эффектом.{% endif %}
+      Сначала рассмотрите {% if perms.registration.change_registration %}<a href="#application-{{ explanation.application.pk }}">{% endif %}заявку №{{ explanation.application.pk }} · {{ explanation.application.first_name }} {{ explanation.application.last_name }}{% if perms.registration.change_registration %}</a>{% endif %}.</p>
+      <p>По расчёту сервиса после одобрения и пересчёта {% if explanation.main %}добавится основных назначений — {{ explanation.main }}{% endif %}{% if explanation.main and explanation.reserve %}, {% endif %}{% if explanation.reserve %}дополнительных игр с резервом — {{ explanation.reserve }}{% endif %}.</p>
+      {% else %}
+      <p>ИИ предлагает проверить <a href="#{{ explanation.game.anchor }}">игру №{{ explanation.game.match_id }} · {{ explanation.game.start|date:"d.m.Y H:i" }} UTC</a>.
+      {% if explanation.game.remaining %}По расчёту сервиса даже после одобрения всех заявок не хватает основных судей — {{ explanation.game.remaining }}.{% else %}В текущем составе нет резерва.{% endif %}</p>
+      {% endif %}
+      {% if explanation.risk %}<p><b>ИИ советует отдельно проверить</b> <a href="#{{ explanation.risk.anchor }}">игру №{{ explanation.risk.match_id }} · {{ explanation.risk.start|date:"d.m.Y H:i" }} UTC</a>. Даже с учётом всех ожидающих заявок по расчёту не хватает основных судей — {{ explanation.risk.remaining }}.</p>{% endif %}
+      {% if explanation.application and perms.registration.change_registration %}
+      <form method="post" action="{% url 'decide_application' explanation.application.pk %}">{% csrf_token %}
+        <input type="hidden" name="return_slot" value="{{ explanation.games.0.anchor }}">
+        <button class="btn primary" name="status" value="approved">Одобрить заявку №{{ explanation.application.pk }}</button>
+        <p class="hint">После одобрения откроется первая игра, на которую влияет заявка. {% if has_saved %}Чтобы обновить сохранённый состав, соберите черновик заново.{% else %}Черновик пересчитается автоматически.{% endif %}</p>
+      </form>{% endif %}
+      <small>ИИ выбирает из проверенных вариантов. Цифры и формулировки подставляет сервис. Заявки и состав не изменены.</small>
+    </section>
+    {% elif analysis_error %}<p class="error" role="alert">{{ analysis_error }}</p>{% endif %}
+  </div>
+  {% if focus %}
+    <div class="next-step">
+      <small>Автоматический расчёт · Приоритетная заявка</small>
+      {% include "registration/application_link.html" with p=focus %}
+    </div>
+    {% if priorities %}<details><summary>Другие подходящие заявки ({{ priorities|length }})</summary>
+    {% for p in priorities %}{% include "registration/application_link.html" %}{% endfor %}</details>{% endif %}
+    <p class="hint">Каждую заявку проверили отдельно. После одобрения пересмотрите список — часть мест уже может быть занята.</p>
+  {% elif problem_count %}<p>Среди ожидающих заявок пока нет таких, которые улучшат автоматическую расстановку по отдельности.</p>
+  {% else %}<p>На все игры назначены основные судьи и резерв.</p>{% endif %}
+  {% if gaps or problem_count %}
+  <h4>Где ещё нужны судьи</h4>
+  <small>Прогноз алгоритма</small>
+  {% if gaps %}<p>Даже если одобрить все заявки судей и собрать черновик заново, останутся свободные места. Числа указаны для каждой игры отдельно.</p>
+  {% for period in gaps %}<div class="gap">
+    <div><b>{{ period.start|date:"d.m.Y" }} · {{ period.start|date:"H:i" }}–{{ period.end|date:"H:i" }} UTC</b>
+    <div>{% for g in period.games %}<a href="#{{ g.anchor }}">Игра №{{ g.match_id }}</a> {% endfor %}</div></div>
+    <div>{% if period.missing %}<strong>Не хватает основных судей — {{ period.missing }}</strong>{% else %}Основной состав полный{% endif %}
+    {% if period.backup %}<div>Нужен резервный судья</div>{% endif %}</div>
+  </div>{% endfor %}
+  {% else %}<p>Если одобрить все ожидающие заявки и собрать черновик заново, судей хватит на все игры, включая резерв.</p>{% endif %}
+  <details><summary>Как изменится состав каждой игры</summary>
+  <p>Сравниваем текущую расстановку с новым автоматическим расчётом по всем заявкам на рассмотрении и одобренным заявкам. Ручные правки и неподтверждённые продления смен в прогноз не входят.</p>
+  {% for g, main, reserve, missing in schedule %}<div class="gap">
+  <a href="#{{ g.anchor }}">Игра №{{ g.match_id }} · {{ g.start|date:"d.m.Y H:i" }} UTC</a>
+  <div>Основных судей сейчас {{ main|length }} из {{ g.required }}, будет {{ g.projected }} из {{ g.required }}.<br>Резерв сейчас {% if missing %}отсутствует{% else %}есть{% endif %}, {% if g.needs_backup %}после пересчёта не будет{% else %}после пересчёта будет{% endif %}.</div></div>{% endfor %}
+  </details>{% endif %}
+</section>
 {% endif %}
-{% if explanation %}<ol>{% for fact in explanation %}<li>{{ fact }}</li>{% endfor %}</ol>{% else %}
-<p>Алгоритм начинает с окон, где меньше доступных одобренных судей. Среди свободных кандидатов он предпочитает известную и более высокую оценку. При равных оценках учитывает число уже назначенных окон, затем сортирует по адресу почты. Резерв подбирается после основных назначений. Судья не получает пересекающиеся назначения. Один резервный судья может страховать несколько коллегий своего поединка.</p>{% endif %}
-<p>В текущем составе окон с дефицитом — {{ problem_count }}. В таблице видно, сколько основных судей не хватает и где требуется резерв. Сохранённый состав может включать ручные правки организатора.</p>
+<details class="card"><summary>Как построена расстановка</summary>
+<p>Алгоритм начинает с игр, где меньше доступных одобренных судей. Среди свободных кандидатов он предпочитает известную и более высокую оценку. При равных оценках учитывает число уже назначенных игр, затем сортирует по адресу почты. Резерв подбирается после основных назначений. Судья не получает пересекающиеся назначения. Один резервный судья может страховать несколько коллегий своего поединка.</p>
+<p>В текущем составе игр с дефицитом — {{ problem_count }}. В таблице видно, сколько основных судей не хватает и где требуется резерв. Сохранённый состав может включать ручные правки организатора.</p>
 </details>
 <div id="schedule-table" class="toolbar">
-<label><input type="checkbox" id="only-problems"> Только окна с дефицитом</label></div>
-<p hidden id="no-problems">Все окна укомплектованы.</p>
+<label><input type="checkbox" id="only-problems"> Только игры с дефицитом</label></div>
+<p hidden id="no-problems">Все игры укомплектованы.</p>
 <div class="table-scroll"><table>
-  <thead><tr><th>Слот</th><th>Доступно</th><th>Нужно</th><th>Основные</th><th>Резерв</th></tr></thead>
+  <thead><tr><th>Игра и время</th><th>Доступно</th><th>Нужно</th><th>Основные</th><th>Резерв</th></tr></thead>
   {% for r, assigned, reserve, reserve_missing in schedule %}
   <tbody data-slot {% if r.shortage or reserve_missing %}data-deficit{% endif %}>
     <tr id="{{ r.anchor }}" class="slot-start {% if assigned|length < r.required or reserve_missing %}problem{% endif %}">
-      <td>{{ r.start|date:"d.m.Y H:i" }}–{{ r.end|date:"H:i" }} UTC</td>
+      <td><strong>Игра №{{ r.match_id|default:r.slot_id }}</strong><br>{{ r.start|date:"d.m.Y H:i" }}–{{ r.end|date:"H:i" }} UTC{% for w in r.windows %}<br><small>Окно {{ w.start|date:"H:i" }}–{{ w.end|date:"H:i" }}</small>{% empty %}<br>Нет подходящего окна{% endfor %}</td>
       <td>{{ r.available }}</td><td>{{ r.required }}</td>
 
       <td>{% if r.shortage %}<strong class="error">Не хватает {{ r.shortage }}</strong><br>{% endif %}{{ assigned|join:", "|default:"—" }}</td>
@@ -65,20 +121,12 @@
     {% if perms.registration.change_registration and r.pending_applications %}
     <tr><td colspan="5">
       <details open><summary>Ждут решения · {{ r.pending_applications|length }}</summary>
-        <p class="hint">Одобрение действует на всю заявку. Судья станет доступен для расстановки во всех выбранных окнах.</p>
-        {% for hint in r.approval_suggestions %}
-        <p><strong>{{ hint.application.first_name }} {{ hint.application.last_name }} · {{ hint.application.email }}</strong>
-        Если одобрить эту заявку и пересчитать черновик, расчёт показывает
-        {% if hint.main_gain %}+{{ hint.main_gain }} основных назначений{% endif %}
-        {% if hint.main_gain and hint.reserve_gain %} и {% endif %}
-        {% if hint.reserve_gain %}+{{ hint.reserve_gain }} поединков или отдельных окон с резервом{% endif %}.
-        Оценка сделана для этой заявки отдельно.</p>
-        {% endfor %}
+        <p class="hint">Одобрение действует на всю заявку. Судья станет доступен для расстановки в играх в пределах выбранных окон.</p>
         {% for application in r.pending_applications %}
         <form method="post" action="{% url 'decide_application' application.pk %}">
           {% csrf_token %}<input type="hidden" name="return_slot" value="{{ r.anchor }}">
           <strong>{{ application.first_name }} {{ application.last_name }}</strong>
-          {{ application.email }} · окон в заявке: {{ application.available_windows|length }}
+          {{ application.email }} · <a href="#application-{{ application.pk }}">Заявка №{{ application.pk }}</a> · окон в заявке: {{ application.available_windows|length }}
           <button name="status" value="approved">Одобрить заявку</button>
           <button name="status" value="rejected">Отклонить</button>
         </form>
@@ -86,23 +134,23 @@
       </details>
     </td></tr>
     {% endif %}
-    {% if r.advice_items %}<tr><td colspan="5"><details><summary>Помощь по слоту</summary>
-    <p>Скопируйте обращение и отправьте его самостоятельно. Отметка для связи сохраняет выбор в текущей сессии.</p>
+    {% if r.advice_items %}<tr><td colspan="5"><details><summary>Помощь по игре</summary>
+    <p>Это только запрос согласия. Скопируйте обращение и отправьте его самостоятельно. Отметка для связи сохраняет выбор в текущей сессии.</p>
     {% include "registration/slot_advice.html" %}
     </details></td></tr>{% endif %}
   </tbody>
   {% empty %}
-    <tbody><tr><td colspan="5">Для соревнования не заданы судейские слоты.</td></tr></tbody>
+    <tbody><tr><td colspan="5">Нет игр с подтверждёнными датой, временем и размером коллегии. Проверьте расписание USN и настройки турнира.</td></tr></tbody>
   {% endfor %}
 </table></div>
 {% if perms.registration.change_registration %}
 {% if schedule %}
 {% if schedule_approved %}<p>Расстановка утверждена и сохранена.</p>{% else %}
-<form method="post">{% csrf_token %}{% if problem_count %}<p>Окон с незакрытым составом: {{ problem_count }}. Проверьте их перед утверждением.</p>{% endif %}<button name="schedule_action" value="approve">Утвердить и сохранить</button></form>
+<form method="post">{% csrf_token %}{% if problem_count %}<p>Игр с незакрытым составом: {{ problem_count }}. Проверьте их перед утверждением.</p>{% endif %}<button name="schedule_action" value="approve">Утвердить и сохранить</button></form>
 {% endif %}
 {% endif %}
 {% endif %}
-<p class="hint">Оранжевым выделены слоты, в которых после расстановки не хватает основных судей или обязательного резерва.</p>
+<p class="hint">Оранжевым выделены игры, в которых после расстановки не хватает основных судей или обязательного резерва.</p>
 {% if perms.registration.change_registration %}
 <section class="card" id="applications"><h2>Заявки</h2>
 <details><summary>Одобренные игроки и секунданты</summary>
@@ -115,7 +163,7 @@
 <label><input type="checkbox" id="only-pending"> Только на рассмотрении</label></div>
 <p hidden id="no-results">Подходящих заявок нет.</p>
 {% for application in applications %}
-<article class="application" data-status="{{ application.status }}" data-person="{{ application.first_name }} {{ application.last_name }} {{ application.email }}">
+<article id="application-{{ application.pk }}" class="application" data-status="{{ application.status }}" data-person="{{ application.first_name }} {{ application.last_name }} {{ application.email }}">
 <p><strong>{{ application.first_name }} {{ application.last_name }}</strong> {{ application.email }} · {{ application.get_role_display }} · {{ application.get_status_display }}
 {% if application.demo_rating %} · тестовая оценка {{ application.demo_rating }}/5{% endif %}
 {% if application.advised_player_email %}<br>Игрок секунданта: {{ application.advised_player_email }}{% endif %}
@@ -163,6 +211,47 @@ document.querySelector("[data-filter-pending]")?.addEventListener("click", () =>
     search.value = "";
     filterPeople();
 });
+document.addEventListener("click", event => {
+    if (event.target.closest('a[href^="#application-"]') && pending) {
+        pending.checked = false;
+        search.value = "";
+        filterPeople();
+    }
+    if (event.target.closest('.plan a[href^="#slot-"]') && problems) {
+        problems.checked = false;
+        filterSlots();
+    }
+});
+document.querySelectorAll("[data-ai-button]").forEach(button => {
+    const form = button.form;
+    form.addEventListener("submit", async event => {
+        if (event.submitter !== button) return;
+        event.preventDefault();
+        if (button.disabled) return;
+        const data = new FormData(form, button);
+        const output = form.querySelector("[data-rank-output]") || document.getElementById("ai-analysis");
+        button.disabled = true;
+        output.setAttribute("aria-busy", "true");
+        output.textContent = "ИИ анализирует варианты…";
+        try {
+            const response = await fetch(form.action, {method: "POST", body: data,
+                signal: AbortSignal.timeout(45000)});
+            if (!response.ok || response.redirected) throw new Error();
+            const page = new DOMParser().parseFromString(await response.text(), "text/html");
+            const result = page.getElementById(output.id);
+            if (!result?.textContent.trim()) throw new Error();
+            output.replaceChildren(...result.childNodes);
+            if (output.querySelector("[data-ai-result]")) {
+                button.textContent = form.hasAttribute("data-ai-form") ? "Обновить разбор ИИ" : "Обновить совет ИИ";
+            }
+        } catch {
+            output.textContent = "Ответ ИИ не получен. Обновите страницу и повторите запрос.";
+        } finally {
+            output.removeAttribute("aria-busy");
+            button.disabled = false;
+        }
+    });
+});
 const activeHelp = document.querySelector("[data-active-help]");
 if (activeHelp) {
     activeHelp.closest("td").querySelector("details").open = true;
@@ -176,7 +265,8 @@ document.querySelectorAll("[data-contact-form]").forEach(form => {
         const status = form.querySelector("[data-contact-status]");
         const buttons = form.querySelectorAll("button");
         const data = new FormData(form, button);
-        buttons.forEach(control => control.disabled = true);
+        const enabled = [...buttons].filter(control => !control.disabled);
+        enabled.forEach(control => control.disabled = true);
         try {
             const response = await fetch(form.action, {
                 method: "POST", body: data, headers: {Accept: "application/json"},
@@ -195,7 +285,7 @@ document.querySelectorAll("[data-contact-form]").forEach(form => {
         } catch {
             status.textContent = "Не удалось обновить отметку. Попробуйте ещё раз.";
         } finally {
-            buttons.forEach(control => control.disabled = false);
+            enabled.forEach(control => control.disabled = false);
         }
     });
 });

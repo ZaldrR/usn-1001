@@ -86,6 +86,8 @@ class AvailabilityTests(SimpleTestCase):
         raw = json.loads((MOCKS / "registrations.json").read_text("utf-8"))
         regs = [form(role="Voter", profile=Profile(email=r["profile"]["email"]),
                      judge_slot_ids=r["judgeSlotIds"], status="approved") for r in raw if r["role"] == "Voter"]
-        noon = next(r for r in judge_availability(CLASSIC, regs) if r.slot_id == "2027-03-13-s4")
-        self.assertTrue(noon.problem)
-        self.assertEqual(noon.available, 3)
+        noon = [r for r in judge_availability(CLASSIC, regs) if 12 <= r.start.hour < 14]
+        self.assertEqual([r.slot_id for r in noon], ["game-7", "game-8"])
+        for game in noon:
+            self.assertTrue(game.problem)
+            self.assertEqual(game.available, 3)

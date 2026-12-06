@@ -1,15 +1,21 @@
 {% for item in r.advice_items %}
 <details class="card" {% if item.key == active_advice %}data-active-help{% endif %} {% if item.choice or item.key == active_advice %}open{% endif %}><summary>{{ item.role|capfirst }}</summary>
 <h4>Проблема</h4><p>{{ item.problem }}</p>
-<h4>Возможные решения</h4>
+<h4>Кандидаты по расчёту</h4>
 {% if item.options %}
 <form data-contact-form method="post" action="?competition={{ c.id|urlencode }}">
 {% csrf_token %}<input type="hidden" name="case" value="{{ item.key }}">
-{% if external %}<button name="rank" value="1">Запросить совет GigaChat</button>{% endif %}
+{% if external %}<button data-ai-button name="rank" value="1">Запросить совет ИИ</button>
+<div data-rank-output id="rank-{{ item.key }}" aria-live="polite">
+{% if item.rank_notice %}{% with chosen=item.options.0 %}
+{% if chosen.reason %}<div class="ai-result" data-ai-result><strong>Совет ИИ · Кому написать первым</strong>
+<p>{{ chosen.email }} — {{ chosen.reason }}</p><small>ИИ выбрал адресата и основание. Текст сообщения подготовлен по шаблону.</small></div>
+{% else %}<p class="error" role="alert">{{ item.rank_notice }}</p>{% endif %}
+{% endwith %}{% endif %}</div>{% endif %}
 {% for option in item.options %}
 <p><strong>{{ option.email }}</strong> · {{ option.basis }}
 <strong data-contact-mark="{{ option.key }}" {% if option.key != item.choice %}hidden{% endif %}> · Отмечен для связи</strong></p>
-{% if option.reason %}<p>Совет ИИ для проверки организатором: {{ option.reason }}</p>{% endif %}
+<small>Шаблон сообщения</small>
 <blockquote>{{ option.message }}</blockquote>
 <button type="button" data-copy>Скопировать сообщение</button>
 {% if option.key == item.choice %}

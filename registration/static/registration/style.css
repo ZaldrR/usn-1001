@@ -85,3 +85,27 @@ button[value=approve]:hover,button[value=approved]:hover,button[value=edit]:hove
   .overview > div { grid-column:1/-1; }
   .overview > * { padding:10px; }
 }
+
+.plan h3, .plan p { margin: 0; }
+.plan h4 { margin: 1.4rem 0 .5rem; font-size: 1.1rem; }
+.plan details, .plan .hint { margin-top: 1rem; }
+.next-step { padding: 16px; border-radius: 12px; background: #edf5ff; }
+.next-step small { color: #194f9c; font-weight: 600; }
+.candidate, .gap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #d8e2ee; }
+.candidate > div { flex: 1 1 340px; overflow-wrap: anywhere; }
+.candidate p { margin: 5px 0 10px; }
+.next-step .candidate { border: 0; padding-bottom: 0; }
+.times { display: flex; flex-wrap: wrap; gap: 6px; }
+.times a { border-radius: 6px; background: white; padding: 4px 8px; font-size: .85rem; border: 1px solid #ccddef; }
+.gap > * { flex: 1 1 270px; }
+.gap strong { color: #974309; }
+.gap a { margin-right: .6rem; }
+.application:target { background: #edf5ff; outline: 2px solid #5280bd; border-radius: 8px; padding: 12px; scroll-margin-top: 20px; }
+
+.ai-result { background:#f4f1ff; border:1px solid #d5caf9; border-left:4px solid #6941b8; border-radius:12px; padding:16px; margin:12px 0; overflow-wrap:anywhere; }
+.ai-result h4, .ai-result > strong { color:#50308b; margin:0; }
+.ai-result p { margin:8px 0; }
+.ai-result small { display:block; color:#55486e; }
+[data-ai-button] { background:#59369b; border-color:#59369b; color:white; }
+[data-ai-button]:disabled { opacity:.65; cursor:wait; }
+[aria-busy="true"] { padding:12px 0; color:#50308b; }

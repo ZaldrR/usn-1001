@@ -22,6 +22,8 @@ def _parse_competition(raw: dict) -> Competition:
         roles=[RoleRegistration(r["role"], r["isOpen"], _dt(r["closesAt"])) for r in raw["roles"]],
         judge_slots=[JudgeSlot(s["id"], _dt(s["start"]), _dt(s["end"]), s["requiredJudges"], s.get("matchId"))
                      for s in raw["judgeSlots"]],
+        games=[JudgeSlot(g["id"], _dt(g["start"]), _dt(g["end"]), g["requiredJudges"], g["matchId"])
+               for g in raw.get("games", [])],
     )
 
 
@@ -64,7 +66,7 @@ def local_catalog():
         # The live games response has no date. Map only unambiguous single-day games.
         required = getattr(settings, "USN_PANEL_SIZE", {}).get(str(record.external_id))
         if start.date() == end.date() and isinstance(required, int) and required > 0:
-            for game in record.usngame_set.all():
+            for game in sorted(record.usngame_set.all(), key=lambda g: (g.start_time or time.max, g.external_id)):
                 if game.start_time and game.end_time and game.start_time < game.end_time:
                     games.append(JudgeSlot(f"game-{game.external_id}", at(start.date(), game.start_time),
                                            at(start.date(), game.end_time), required, str(game.external_id)))
