@@ -273,3 +273,13 @@ class SprintFiveFlowTests(TestCase):
                 self.assertIn("ещё не зарегистрированным", action["fallback"])
                 self.assertIn("Спросите:", action["fallback"])
                 self.assertIn(action["role"], action["fallback"])
+
+    def test_load_demo_fixture_uses_current_statuses(self):
+        from django.core.management import call_command
+
+        call_command("load_demo")
+        self.assertTrue(Registration.objects.exists())
+        self.assertFalse(Registration.objects.exclude(status__in=["pending", "approved", "rejected", "cancelled"]).exists())
+        self.client.post("/demo/enter/", {"email": "judge_01@example.com"})
+        state = self.client.get("/demo/state/").json()
+        self.assertTrue(state["participantApplications"])

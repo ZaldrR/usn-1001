@@ -3,7 +3,7 @@
     "id": "r-j01",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-11T10:00:00Z",
     "profile": {
       "email": "judge_01@example.com",
@@ -25,7 +25,7 @@
     "id": "r-j02",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-12T10:00:00Z",
     "profile": {
       "email": "judge_02@example.com",
@@ -46,7 +46,7 @@
     "id": "r-j03",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-13T10:00:00Z",
     "profile": {
       "email": "judge_03@example.com",
@@ -69,7 +69,7 @@
     "id": "r-j04",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-14T10:00:00Z",
     "profile": {
       "email": "judge_04@example.com",
@@ -90,7 +90,7 @@
     "id": "r-j05",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-15T10:00:00Z",
     "profile": {
       "email": "judge_05@example.com",
@@ -111,7 +111,7 @@
     "id": "r-j06",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-16T10:00:00Z",
     "profile": {
       "email": "judge_06@example.com",
@@ -132,7 +132,7 @@
     "id": "r-j07",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-17T10:00:00Z",
     "profile": {
       "email": "judge_07@example.com",
@@ -153,7 +153,7 @@
     "id": "r-j08",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-18T10:00:00Z",
     "profile": {
       "email": "judge_08@example.com",
@@ -175,7 +175,7 @@
     "id": "r-j09",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-19T10:00:00Z",
     "profile": {
       "email": "judge_09@example.com",
@@ -197,7 +197,7 @@
     "id": "r-j10",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-20T10:00:00Z",
     "profile": {
       "email": "judge_10@example.com",
@@ -219,7 +219,7 @@
     "id": "r-j11",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-21T10:00:00Z",
     "profile": {
       "email": "judge_11@example.com",
@@ -242,7 +242,7 @@
     "id": "r-j12",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-22T10:00:00Z",
     "profile": {
       "email": "judge_12@example.com",
@@ -264,7 +264,7 @@
     "id": "r-j13",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-23T10:00:00Z",
     "profile": {
       "email": "judge_13@example.com",
@@ -285,7 +285,7 @@
     "id": "r-j14",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-24T10:00:00Z",
     "profile": {
       "email": "judge_14@example.com",
@@ -307,7 +307,7 @@
     "id": "r-j15",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-10T10:00:00Z",
     "profile": {
       "email": "judge_15@example.com",
@@ -329,7 +329,7 @@
     "id": "r-j16",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-11T10:00:00Z",
     "profile": {
       "email": "judge_16@example.com",
@@ -351,7 +351,7 @@
     "id": "r-j17",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-12T10:00:00Z",
     "profile": {
       "email": "judge_17@example.com",
@@ -372,7 +372,7 @@
     "id": "r-j18",
     "competitionId": "c-classic-2027-03",
     "role": "Voter",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-13T10:00:00Z",
     "profile": {
       "email": "judge_18@example.com",
@@ -394,7 +394,7 @@
     "id": "r-p01",
     "competitionId": "c-classic-2027-03",
     "role": "Player",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-05T10:00:00Z",
     "profile": {
       "email": "player_01@example.com",
@@ -410,7 +410,7 @@
     "id": "r-p02",
     "competitionId": "c-classic-2027-03",
     "role": "Player",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-05T10:00:00Z",
     "profile": {
       "email": "player_02@example.com",
@@ -426,7 +426,7 @@
     "id": "r-p03",
     "competitionId": "c-classic-2027-03",
     "role": "Player",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-05T10:00:00Z",
     "profile": {
       "email": "player_03@example.com",
@@ -442,7 +442,7 @@
     "id": "r-p04",
     "competitionId": "c-classic-2027-03",
     "role": "Player",
-    "status": "submitted",
+    "status": "pending",
     "createdAt": "2027-02-05T10:00:00Z",
     "profile": {
       "email": "player_04@example.com",
