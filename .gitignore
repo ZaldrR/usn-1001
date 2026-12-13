@@ -13,3 +13,6 @@ data/
 # Local LLM benchmark results
 assignment/benchmark/results.csv
 assignment/benchmark/results/
+
+/frontend/node_modules/
+/registration/static/usn-demo/

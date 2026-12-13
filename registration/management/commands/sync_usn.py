@@ -32,6 +32,8 @@ class Command(BaseCommand):
                     "name": detail["name"],
                     "metadata": {key: detail[key] for key in
                                  ("date_start", "date_end", "competition_type") if key in detail} | {
+                        "description": detail.get("description") or listing.get("description") or "",
+                        "location": detail.get("location") or listing.get("location") or "",
                         "registration_flags": {
                             role: bool(listing.get(role.lower() + "_entry_open"))
                             for role in ("Player", "Voter", "Adviser", "Viewer")

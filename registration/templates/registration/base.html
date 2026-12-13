@@ -3,22 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>USN — регистрация на соревнования</title>
-  <link rel="stylesheet" href="{% static 'registration/style.css' %}?v=ai3">
+  <title>USN • Платформа соревнований (USN)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&family=Source+Code+Pro:wght@400;500;600&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'registration/style.css' %}?v=sprint5-flow">
 </head>
 <body>
-<div class="app">
-  <header>
-    <h1>USN · регистрация на соревнования</h1>
-    <nav>
-      <a class="btn {% if tab == 'participant' %}active{% endif %}" href="{% url 'competition_list' %}">Участник</a>
-      <a class="btn {% if tab == 'organizer' %}active{% endif %}" href="{% url 'organizer' %}">Организатор</a>
+{% block layout %}
+{% if tab == 'organizer' %}
+<div class="organizer-layout">
+  <aside class="organizer-sidebar">
+    <a class="platform-brand" href="{% url 'organizer' %}">
+      {% include "registration/brand_mark.html" %}
+      <span><strong>USN • Организатор</strong><small>Рабочее пространство</small></span>
+    </a>
+    <nav aria-label="Рабочее пространство">
+      <a href="{% url 'organizer_competitions' %}"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Все соревнования</a>
+      <a href="#schedule"><span class="material-symbols-outlined" aria-hidden="true">dashboard</span>Обзор</a>
+      {% if c and perms.registration.change_registration %}<a href="#applications"><span class="material-symbols-outlined" aria-hidden="true">assignment</span>Заявки <span class="nav-count">{{ pending_count }}</span></a>{% endif %}
+      {% if schedule %}
+      <a href="#availability"><span class="material-symbols-outlined" aria-hidden="true">schedule</span>Судьи и доступность</a>
+      <a href="#allocation"><span class="material-symbols-outlined" aria-hidden="true">balance</span>Распределение судей</a>
+      <a href="#confirmations"><span class="material-symbols-outlined" aria-hidden="true">mark_email_read</span>Подтверждения</a>
+      {% endif %}
     </nav>
-    {% if use_mocks %}<span class="badge">тестовые данные</span>{% endif %}
-  </header>
-  {% block content %}{% endblock %}
-  <footer>Команда «Тысяча и один промт» · Лаборатория ИИ-решений</footer>
-</div>
+    <form action="{% url 'logout' %}" method="post" class="sidebar-logout">
+      {% csrf_token %}<button type="submit"><span class="material-symbols-outlined" aria-hidden="true">logout</span>Выйти</button>
+    </form>
+  </aside>
+{% else %}
+<header class="platform-header">
+  <div class="platform-bar">
+    <a class="platform-brand" href="{% url 'competition_list' %}">
+      {% include "registration/brand_mark.html" %}
+      <strong>USN • Турниры</strong>
+    </a>
+    <nav aria-label="Основная навигация">
+      <a href="{% url 'competition_list' %}" {% if request.resolver_match.url_name == 'competition_list' or request.resolver_match.url_name == 'competition_detail' or request.resolver_match.url_name == 'register' %}aria-current="page"{% endif %}>Соревнования</a>
+      <a href="{% url 'my_applications' %}" {% if request.resolver_match.url_name == 'my_applications' %}aria-current="page"{% endif %}>Мои заявки</a>
+    </nav>
+    <a class="btn organizer-entry" href="{% url 'organizer_competitions' %}">Организатор</a>
+  </div>
+</header>
+{% endif %}
+  <main class="app" id="main-content">
+    {% if use_mocks %}<span class="badge">Тестовые данные</span>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+{% if tab == 'organizer' %}</div>{% endif %}
+{% endblock %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

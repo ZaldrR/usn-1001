@@ -1,0 +1,46 @@
+{% extends "registration/base.html" %}
+{% block content %}
+<div class="competition-detail">
+  <a class="back-link" href="{% url 'my_applications' %}"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Мои заявки</a>
+  <section class="card competition-hero">
+    <div class="detail-meta">Заявка №{{ application.pk }} · {{ application.created_at|date:"d.m.Y H:i" }} UTC</div>
+    <h1>{{ competition.title|default:application.competition_id }}</h1>
+    <div><span class="application-status status-{{ application.status }}">{{ application.get_status_display }}</span>{{ application.get_role_display }}</div>
+  </section>
+  {% if assignments %}
+  <section class="card competition-hero">
+    <h2>Назначенное расписание судьи</h2>
+    {% for row in assignments %}
+      <div class="detail-toolbar">
+        <p><strong>Игра №{{ row.game.match_id|default:row.game.id }}</strong> · {{ row.game.start|date:"d.m.Y H:i" }}–{{ row.game.end|date:"H:i" }} UTC · {{ row.position }} · {{ row.status }}</p>
+        <form method="post" action="{% url 'assignment_response' application.pk %}">
+          {% csrf_token %}<input type="hidden" name="assignment" value="{{ row.key }}">
+          <button name="decision" value="confirmed">Подтвердить</button>
+          <button name="decision" value="declined">Отказаться</button>
+        </form>
+      </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+  <section class="card competition-hero">
+    <h2>Данные заявки</h2>
+    <dl class="competition-facts">
+      <div><dt>Участник</dt><dd>{{ application.first_name }} {{ application.last_name }}</dd></div>
+      <div><dt>Email</dt><dd>{{ application.email }}</dd></div>
+      <div><dt>Город</dt><dd>{{ application.city }}</dd></div>
+      {% if application.club %}<div><dt>Клуб</dt><dd>{{ application.club }}</dd></div>{% endif %}
+      {% if application.advised_player_email %}<div><dt>Игрок секунданта</dt><dd>{{ application.advised_player_email }}</dd></div>{% endif %}
+      {% if application.team_partner_email %}<div><dt>Напарник</dt><dd>{{ application.team_partner_email }}</dd></div>{% endif %}
+    </dl>
+    {% if application.role == "Voter" %}
+      <div><h3>Выбранные окна судейства</h3><ul>{% for slot in slots %}<li>{{ slot.start|date:"d.m.Y H:i" }}–{{ slot.end|date:"H:i" }} UTC</li>{% empty %}<li>Окна отсутствуют в текущем расписании.</li>{% endfor %}</ul></div>
+    {% endif %}
+    {% if application.status == "pending" %}
+      {% if competition %}<a class="btn" href="{% url 'edit_registration' competition.id application.pk %}">Редактировать</a>{% endif %}
+      <form method="post" action="{% url 'cancel_application' application.pk %}">
+        {% csrf_token %}<button type="submit">Отозвать заявку</button>
+      </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

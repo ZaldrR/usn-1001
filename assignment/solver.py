@@ -15,13 +15,21 @@ def _available(row: SlotAvailability) -> set[str]:
 
 
 def assign_judges(
-    rows: list[SlotAvailability], ratings: dict[str, float],
+    rows: list[SlotAvailability], ratings: dict[str, float], *, fixed_main=None, fixed_reserves=None,
 ) -> dict[str, list[str]]:
     """Заполняет сначала окна с меньшим числом кандидатов."""
     available = {row.slot_id: _available(row) for row in rows}
     ordered = sorted(rows, key=lambda row: (len(available[row.slot_id]), row.start, row.slot_id))
     occupied = defaultdict(list)
-    assignments = {}
+    fixed_main = fixed_main or {}
+    fixed_reserves = fixed_reserves or {}
+    assignments = {row.slot_id: list(fixed_main.get(row.slot_id, [])) for row in rows}
+    for row in rows:
+        for email in assignments[row.slot_id]:
+            occupied[email].append(row)
+    for group in _match_groups(rows):
+        for email in {fixed_reserves.get(row.slot_id) for row in group} - {None}:
+            occupied[email].extend(group)
     for row in ordered:
         candidates = [
             email for email in available[row.slot_id]
@@ -29,8 +37,8 @@ def assign_judges(
         ]
         candidates.sort(key=lambda email: (email not in ratings, -ratings.get(email, 0),
                                             len(occupied[email]), email))
-        assigned = candidates[:row.required]
-        assignments[row.slot_id] = assigned
+        assigned = candidates[:max(0, row.required - len(assignments[row.slot_id]))]
+        assignments[row.slot_id].extend(assigned)
         for email in assigned:
             occupied[email].append(row)
     return assignments
@@ -44,7 +52,7 @@ def _match_groups(rows):
     return groups.values()
 
 
-def assign_reserves(rows, assignments, ratings, *, max_per_match=1):
+def assign_reserves(rows, assignments, ratings, *, max_per_match=1, fixed_reserves=None):
     """Назначает резерв по коллегиям с возможностью общего резерва."""
     occupied = defaultdict(list)
     for row in rows:
@@ -53,8 +61,17 @@ def assign_reserves(rows, assignments, ratings, *, max_per_match=1):
 
     groups = [(group, set.intersection(*map(_available, group))) for group in _match_groups(rows)]
     groups.sort(key=lambda item: (len(item[1]), item[0][0].start, item[0][0].slot_id))
+    fixed_reserves = fixed_reserves or {}
     reserves = {}
+    for group, _ in groups:
+        for email in {fixed_reserves.get(row.slot_id) for row in group} - {None}:
+            occupied[email].extend(group)
     for group, candidates in groups:
+        pinned = {fixed_reserves.get(row.slot_id) for row in group} - {None}
+        if pinned:
+            for row in group:
+                reserves[row.slot_id] = fixed_reserves.get(row.slot_id) or min(pinned & _available(row), default=None)
+            continue
         free = [
             email for email in candidates
             if not any(_overlap(row, other) for row in group for other in occupied[email])

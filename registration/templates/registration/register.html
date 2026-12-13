@@ -1,36 +1,134 @@
 {% extends "registration/base.html" %}
 {% block content %}
-<a class="btn" href="{% url 'competition_list' %}">← Назад</a>
-<h2>{{ c.title }}</h2>
+<div class="competition-detail">
+<a class="back-link" href="{% url 'competition_detail' c.id %}"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> К описанию турнира «{{ c.title }}»</a>
 {% if config_error %}
+  <h1>{{ c.title }}</h1>
   <p class="error">Ошибка конфигурации: {{ config_error }}. Форма не показывается — сообщите организатору.</p>
+{% elif editing %}
+  <section class="card registration-stage">
+    <h1>Редактирование заявки №{{ editing.pk }}</h1>
+    <p>Роль: {{ editing.get_role_display }} · {{ editing.get_status_display }}</p>
+    <p>Изменить можно только дополнительную информацию.</p>
+    <form method="post">
+      {% csrf_token %}
+      <label>Дополнительная информация
+        <textarea name="about" rows="5">{{ editing.about }}</textarea>
+      </label>
+      <div class="form-actions"><a class="btn" href="{% url 'application_detail' editing.pk %}">Отмена</a><button class="btn primary" type="submit">Сохранить изменения</button></div>
+    </form>
+  </section>
+{% elif saved %}
+  <section class="card registration-confirmation">
+    <span class="registration-success material-symbols-outlined" aria-hidden="true">check_circle</span>
+    <h1>Заявка успешно отправлена!</h1>
+    <p>Организатор рассмотрит вашу заявку.</p>
+    <dl class="confirmation-summary">
+      <div><dt>Соревнование</dt><dd>{{ c.title }}</dd></div>
+      <div><dt>Выбранная роль</dt><dd>{{ saved.get_role_display }}</dd></div>
+      {% if selected_windows %}<div><dt>Выбранные слоты</dt><dd>{% for slot in selected_windows %}{{ slot.start|date:"d.m.Y H:i" }}–{{ slot.end|date:"H:i" }} UTC{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd></div>{% endif %}
+      <div><dt>Текущий статус</dt><dd><span class="application-status status-{{ saved.status }}">{{ saved.get_status_display }}</span></dd></div>
+    </dl>
+    <div class="form-actions"><a class="btn primary" href="{% url 'application_detail' saved.pk %}">Открыть мою заявку</a><a class="btn" href="{% url 'competition_list' %}">К списку соревнований</a></div>
+  </section>
 {% else %}
-  {% if saved %}<p class="ok">Заявка №{{ saved.id }} сохранена, статус: «{{ saved.get_status_display|lower }}». <a href="{% url 'my_applications' %}">Посмотреть мои заявки</a></p>{% endif %}
-  {% if errors %}<ul class="error">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-  {% if not saved %}<form class="card entry" method="post">
+  <div class="form-header"><h1>Регистрация на {{ c.title }}</h1><p>{{ c.starts_at|date:"d.m.Y H:i" }}–{{ c.ends_at|date:"d.m.Y H:i" }} UTC</p></div>
+  <ol class="registration-steps" aria-label="Этапы регистрации">
+    <li id="role-step"><b>1</b><span>Выбор роли</span></li>
+    <li id="form-step"><b>2</b><span>Анкета участника</span></li>
+    <li><b>3</b><span>Подтверждение</span></li>
+  </ol>
+  {% if errors %}<ul class="error" role="alert">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <form method="post" id="registration-form">
     {% csrf_token %}
-    <label>{{ form.role.label }} {{ form.role }}</label>
-    {% for field in form.profile_fields %}<label>{{ field.label }} {{ field }}</label>{% endfor %}
-    <fieldset class="only-voter"><legend>{{ form.judge_slot_ids.label }}</legend>{{ form.judge_slot_ids }}</fieldset>
-    <label class="only-adviser">{{ form.advised_player_email.label }} {{ form.advised_player_email }}</label>
-    {% if c.format == "team" %}<label class="only-player">{{ form.team_partner_email.label }} {{ form.team_partner_email }}</label>{% endif %}
-    <label class="check">{{ form.consent_personal_data }} {{ form.consent_personal_data.label }}</label>
-    <label class="check">{{ form.consent_photo_video }} {{ form.consent_photo_video.label }}</label>
-    <p>Проверьте данные. После отправки изменить заявку нельзя, даже пока она на рассмотрении.</p>
-    <button class="btn primary" type="submit">Отправить заявку</button>
-  </form>{% endif %}
+    <div id="role-select-fallback"><label>{{ form.role.label }} {{ form.role }}</label></div>
+    <section class="card registration-stage" id="role-picker" hidden>
+      <h2>Шаг 1. Выберите роль для участия</h2>
+      <div class="detail-role-grid">
+        {% for role in roles %}
+          <button type="button" class="role-card" data-role="{{ role.code }}" aria-pressed="false">
+            <span class="role-symbol material-symbols-outlined" aria-hidden="true">{{ role.icon }}</span>
+            <strong>{{ role.label }}</strong>
+            <span>{{ role.description }}</span>
+          </button>
+        {% endfor %}
+      </div>
+      <div class="form-actions"><a class="btn" href="{% url 'competition_detail' c.id %}">Отмена</a><button type="button" class="btn primary" id="to-profile" disabled>Продолжить к анкете</button></div>
+    </section>
+    <section id="registration-fields" class="registration-fields">
+      <div class="card registration-stage detail-toolbar" id="selected-role" hidden>
+        <p>Выбранная роль: <strong id="role-label"></strong></p><button type="button" id="change-role">Изменить роль</button>
+      </div>
+      <section class="card registration-stage">
+        <h2>Личные данные</h2>
+        <div class="profile-grid">
+          <label>{{ form.last_name.label }} {{ form.last_name }}</label><label>{{ form.first_name.label }} {{ form.first_name }}</label><label>{{ form.middle_name.label }} {{ form.middle_name }}</label><label>{{ form.email.label }} {{ form.email }}</label><label>{{ form.phone.label }} {{ form.phone }}</label>
+        </div>
+      </section>
+      <section class="card registration-stage">
+        <h2>Профессиональный профиль и клуб</h2>
+        <div class="profile-grid">
+          <label>{{ form.country.label }} {{ form.country }}</label><label>{{ form.city.label }} {{ form.city }}</label><label>{{ form.club.label }} {{ form.club }}</label>
+          <label>{{ form.position.label }} {{ form.position }}</label><label>{{ form.company.label }} {{ form.company }}</label>
+        </div>
+        <label>{{ form.about.label }} {{ form.about }}</label>
+        <div class="profile-grid"><label>{{ form.telegram.label }} {{ form.telegram }}</label><label>{{ form.vk.label }} {{ form.vk }}</label></div>
+      </section>
+      <section class="card registration-stage only-voter"><h2>Доступные временные слоты для судейства</h2>{{ form.judge_slot_ids }}</section>
+      <section class="card registration-stage only-adviser"><h2>Игрок для секундирования</h2><label>{{ form.advised_player_email.label }} {{ form.advised_player_email }}</label></section>
+      {% if c.format == "team" %}<section class="card registration-stage only-player"><h2>Напарник по команде</h2><label>{{ form.team_partner_email.label }} {{ form.team_partner_email }}</label></section>{% endif %}
+      <section class="card registration-stage">
+        <label class="check">{{ form.consent_personal_data }} {{ form.consent_personal_data.label }}</label>
+        <label class="check">{{ form.consent_photo_video }} {{ form.consent_photo_video.label }}</label>
+        <p>Проверьте данные перед отправкой. До решения организатора можно изменить дополнительную информацию или отозвать заявку.</p>
+        <div class="form-actions"><a class="btn" href="{% url 'competition_detail' c.id %}">Отмена</a><button class="btn primary" type="submit">Отправить заявку</button></div>
+      </section>
+    </section>
+  </form>
 {% endif %}
+</div>
 {% endblock %}
 {% block scripts %}
+{% if form and not saved %}
 <script>
-  // Показываем дополнительные поля только для нужной роли.
   const role = document.getElementById("id_role");
-  function toggle() {
-    const v = role ? role.value : "";
-    document.querySelectorAll(".only-voter").forEach(e => e.hidden = v !== "Voter");
-    document.querySelectorAll(".only-adviser").forEach(e => e.hidden = v !== "Adviser");
-    document.querySelectorAll(".only-player").forEach(e => e.hidden = v !== "Player");
+  const picker = document.getElementById("role-picker");
+  const fields = document.getElementById("registration-fields");
+  const next = document.getElementById("to-profile");
+  const choices = [...picker.querySelectorAll("[data-role]")];
+  const setStage = (editing) => {
+    picker.hidden = editing;
+    fields.hidden = !editing;
+    document.getElementById("role-step").setAttribute("aria-current", editing ? "false" : "step");
+    document.getElementById("form-step").setAttribute("aria-current", editing ? "step" : "false");
+    document.getElementById("role-label").textContent = role.selectedOptions[0].textContent;
+    for (const [group, value] of [["only-voter", "Voter"], ["only-adviser", "Adviser"], ["only-player", "Player"]]) {
+      document.querySelectorAll("." + group).forEach(section => section.hidden = role.value !== value);
+    }
+  };
+  document.getElementById("role-select-fallback").hidden = true;
+  document.getElementById("selected-role").hidden = false;
+  function selectRole() {
+    choices.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.role === role.value)));
+    next.disabled = !role.value;
   }
-  if (role) { role.addEventListener("change", toggle); toggle(); }
+  choices.forEach(button => button.addEventListener("click", () => {
+    role.value = button.dataset.role;
+    selectRole();
+  }));
+  next.addEventListener("click", () => {
+    setStage(true);
+    document.getElementById("change-role").focus();
+  });
+  document.getElementById("change-role").addEventListener("click", () => {
+    setStage(false);
+    choices.find(button => button.dataset.role === role.value)?.focus();
+  });
+  document.getElementById("registration-form").addEventListener("submit", event => {
+    if (fields.hidden) event.preventDefault();
+  });
+  selectRole();
+  setStage(Boolean(role.value));
 </script>
+{% endif %}
 {% endblock %}

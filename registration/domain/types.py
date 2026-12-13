@@ -34,6 +34,8 @@ class Competition:
     roles: list[RoleRegistration] = field(default_factory=list)
     judge_slots: list[JudgeSlot] = field(default_factory=list)
     games: list[JudgeSlot] | None = None
+    description: str = ""
+    location: str = ""
 
 
 @dataclass
@@ -49,6 +51,8 @@ class Profile:
     about: str = ""
     telegram: str = ""
     vk: str = ""
+    middle_name: str = ""
+    phone: str = ""
 
 
 @dataclass

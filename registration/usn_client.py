@@ -24,6 +24,7 @@ def _parse_competition(raw: dict) -> Competition:
                      for s in raw["judgeSlots"]],
         games=[JudgeSlot(g["id"], _dt(g["start"]), _dt(g["end"]), g["requiredJudges"], g["matchId"])
                for g in raw.get("games", [])],
+        description=raw.get("description", ""), location=raw.get("location", ""),
     )
 
 
@@ -72,5 +73,7 @@ def local_catalog():
                                            at(start.date(), game.end_time), required, str(game.external_id)))
         result.append(Competition(str(record.external_id), record.name,
                                   record.metadata.get("competition_type", ""),
-                                  at(start.date(), time.min), deadline, roles, slots, games))
+                                  at(start.date(), time.min), deadline, roles, slots, games,
+                                  description=record.metadata.get("description", ""),
+                                  location=record.metadata.get("location", "")))
     return result

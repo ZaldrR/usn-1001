@@ -18,6 +18,8 @@ class RegistrationForm(forms.Form):
     about = forms.CharField(label="О себе", required=False, widget=forms.Textarea(attrs={"rows": 3}))
     telegram = forms.CharField(label="Telegram", required=False)
     vk = forms.CharField(label="VK", required=False)
+    middle_name = forms.CharField(label="Отчество", max_length=100, required=False)
+    phone = forms.CharField(label="Телефон", max_length=40, required=False)
     judge_slot_ids = forms.MultipleChoiceField(
         label="Слоты, в которые вы готовы судить", required=False, widget=forms.CheckboxSelectMultiple)
     advised_player_email = forms.EmailField(label="E-mail игрока, которому секундируете *", required=False)

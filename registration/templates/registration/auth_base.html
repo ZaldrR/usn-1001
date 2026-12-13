@@ -1,0 +1,19 @@
+{% extends "registration/base.html" %}
+{% block layout %}
+<div class="platform-auth">
+  <div class="auth-top">
+    <a class="platform-brand" href="{% url 'competition_list' %}">
+      {% include "registration/brand_mark.html" %}
+      <span><strong>USN</strong><small>Платформа соревнований</small></span>
+    </a>
+  </div>
+  <main class="auth-card card" id="main-content">
+    {% block auth_content %}{% endblock %}
+  </main>
+  <footer class="auth-footer">
+    <span>© 2026 USN</span>
+    <a href="{% url 'competition_list' %}">Соревнования</a>
+    {% block auth_links %}{% endblock %}
+  </footer>
+</div>
+{% endblock %}

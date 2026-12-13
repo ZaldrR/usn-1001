@@ -1,5 +1,12 @@
-{% extends "registration/base.html" %}
-{% block content %}
-<h2>Вход организатора</h2>
-<form method="post">{% csrf_token %}{{ form.as_p }}<button>Войти</button></form>
+{% extends "registration/auth_base.html" %}
+{% block auth_content %}
+<h1>Вход на турнирную платформу</h1>
+<p>Войдите под своей учётной записью организатора, чтобы проверить заявки и распределить судей.</p>
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <button class="btn primary" type="submit"><span class="material-symbols-outlined" aria-hidden="true">login</span>Войти в панель организатора</button>
+</form>
 {% endblock %}
+{% block auth_links %}<a href="{% url 'verify_email' %}">Вход участника</a>{% endblock %}

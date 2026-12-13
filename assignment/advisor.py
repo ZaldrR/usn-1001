@@ -1,6 +1,7 @@
 """Подготовка обращений. Контакты остаются в панели организатора."""
 import hashlib
 import json
+import logging
 from datetime import timezone
 
 from .solver import _match_groups, _overlap
@@ -77,6 +78,23 @@ def contact_priority(option):
     return option["priority"], score is None, -(score or 0)
 
 
+def contact_advice(item, option=None):
+    """Render the action locally, using only the already calculated facts."""
+    if option is None:
+        return (f'Поединок {item["title"]}, роль {item["role"]}. '
+                "Обратитесь к судьям, ещё не зарегистрированным на соревнование. "
+                f'Спросите: «Сможете зарегистрироваться и подтвердить участие '
+                f'в качестве {item["role"]} на это время?»')
+    name = option.get("name") or option["email"]
+    return (f'Поединок {item["title"]}, роль {item["role"]}. '
+            f'Напишите судье {name}. Спросите: «{option["message"]}» '
+            "Дождитесь согласия перед назначением.")
+
+
+def fallback_advice(item):
+    return contact_advice(item, item["options"][0] if item["options"] else None)
+
+
 def rank_options(item):
     """Модель получает лишь коды и сформированные программой основания."""
     fallback = "Совет ИИ недоступен или отклонён. Показаны варианты по правилам."
@@ -100,7 +118,8 @@ def rank_options(item):
         reason = answer["reason"]
         if reason not in payload[answer["id"]]["allowed_reasons"]:
             return fallback
-    except (ImportError, KeyError, TypeError, ValueError, OSError, RuntimeError):
+    except (ImportError, KeyError, TypeError, ValueError, OSError, RuntimeError) as error:
+        logging.getLogger(__name__).warning("Contact ranking failed: %s", type(error).__name__)
         return fallback
     choice["reason"] = reasons[reason] + " Доступность требует подтверждения."
     item["options"].remove(choice)

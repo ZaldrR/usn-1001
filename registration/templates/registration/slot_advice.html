@@ -1,6 +1,7 @@
 {% for item in r.advice_items %}
 <details class="card" {% if item.key == active_advice %}data-active-help{% endif %} {% if item.choice or item.key == active_advice %}open{% endif %}><summary>{{ item.role|capfirst }}</summary>
 <h4>Проблема</h4><p>{{ item.problem }}</p>
+<p><strong>{% if item.ai_action %}Рекомендация ИИ{% else %}Рекомендация по правилам{% endif %}</strong><br>{{ item.ai_action|default:item.fallback }}</p>
 <h4>Кандидаты по расчёту</h4>
 {% if item.options %}
 <form data-contact-form method="post" action="?competition={{ c.id|urlencode }}">

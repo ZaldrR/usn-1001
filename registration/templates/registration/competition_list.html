@@ -1,17 +1,59 @@
 {% extends "registration/base.html" %}
 {% block content %}
-<p><a href="{% url 'my_applications' %}">Мои заявки</a></p>
-<h2>Соревнования с открытой регистрацией</h2>
-<div class="events">
-{% for it in items %}
-<div class="card">
-  <h3>{{ it.c.title }}</h3>
-  <p>{{ it.c.starts_at|date:"d.m.Y H:i" }} — {{ it.c.ends_at|date:"d.m.Y H:i" }} UTC · формат: {{ it.format }}</p>
-  <p>Открытые роли: {{ it.open_roles }}</p>
-  <a class="btn primary" href="{% url 'register' it.c.id %}">Подать заявку</a>
+<div class="page-heading">
+  <h1>Соревнования</h1>
+  <p>Выберите соревнование и подайте заявку на участие.</p>
 </div>
+{% if items %}
+<div class="catalog-filter">
+  <label for="competition-search">Поиск по названию</label>
+  <div class="catalog-controls">
+    <div class="catalog-search"><span class="material-symbols-outlined" aria-hidden="true">search</span><input id="competition-search" type="search" placeholder="Поиск по названию соревнования"></div>
+    <select id="format-filter" aria-label="Фильтр по формату"><option value="">Все форматы</option>{% for value, label in formats.items %}<option value="{{ value }}">{{ label|capfirst }}</option>{% endfor %}</select>
+    <select id="month-filter" aria-label="Фильтр по дате"><option value="">Любая дата</option>{% for month in months %}<option value="{{ month|date:'Y-m' }}">{{ month|date:'F Y'|capfirst }}</option>{% endfor %}</select>
+    <label class="catalog-open"><input type="checkbox" id="open-filter"> Только с открытой регистрацией</label>
+  </div>
+</div>
+{% endif %}
+<section class="events" aria-label="Каталог соревнований">
+{% for it in items %}
+<article class="card tournament-card" data-competition-title="{{ it.c.title }}" data-format="{{ it.c.format }}" data-month="{{ it.c.starts_at|date:'Y-m' }}" {% if it.registration_open %}data-open{% endif %}>
+  <div class="tournament-format"><span>{{ it.format }}</span>{% if it.registration_open %}<span class="registration-open">Регистрация открыта</span>{% else %}<span class="application-status">Регистрация закрыта</span>{% endif %}</div>
+  <h2>{{ it.c.title }}</h2>
+  <div class="tournament-schedule">
+    <span><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>{{ it.c.starts_at|date:"d.m.Y" }}{% if it.c.starts_at.date != it.c.ends_at.date %}–{{ it.c.ends_at|date:"d.m.Y" }}{% endif %}</span>
+    <span><span class="material-symbols-outlined" aria-hidden="true">schedule</span>{{ it.c.starts_at|date:"H:i" }}–{{ it.c.ends_at|date:"H:i" }} UTC</span>
+  </div>
+  {% if it.open_roles %}<p>Роли: {{ it.open_roles }}</p>{% endif %}
+  <div class="tournament-footer"><a class="btn primary" href="{% url 'competition_detail' it.c.id %}">Подробнее <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a></div>
+</article>
 {% empty %}
 <p>Сейчас нет соревнований с открытой регистрацией.</p>
 {% endfor %}
-</div>
+</section>
+<p id="competition-search-empty" hidden>Соревнования не найдены.</p>
+{% endblock %}
+{% block scripts %}
+{% if items %}
+<script>
+  const search = document.querySelector('#competition-search');
+  const competitions = Array.from(document.querySelectorAll('[data-competition-title]'));
+  const empty = document.querySelector('#competition-search-empty');
+  const format = document.querySelector('#format-filter');
+  const month = document.querySelector('#month-filter');
+  const openOnly = document.querySelector('#open-filter');
+  function filterCompetitions() {
+    const query = search.value.trim().toLocaleLowerCase('ru');
+    for (const card of competitions) {
+      card.hidden = !card.dataset.competitionTitle.toLocaleLowerCase('ru').includes(query)
+        || Boolean(format.value && card.dataset.format !== format.value)
+        || Boolean(month.value && card.dataset.month !== month.value)
+        || (openOnly.checked && !card.hasAttribute('data-open'));
+    }
+    empty.hidden = competitions.some(card => !card.hidden);
+  }
+  search.addEventListener('input', filterCompetitions);
+  for (const control of [format, month, openOnly]) control.addEventListener('change', filterCompetitions);
+</script>
+{% endif %}
 {% endblock %}

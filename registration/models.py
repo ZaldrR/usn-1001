@@ -23,6 +23,8 @@ class Registration(models.Model):
     about = models.TextField(blank=True)
     telegram = models.CharField(max_length=100, blank=True)
     vk = models.CharField(max_length=200, blank=True)
+    middle_name = models.CharField(max_length=100, blank=True)
+    phone = models.CharField(max_length=40, blank=True)
 
     consent_personal_data = models.BooleanField(default=False)
     consent_photo_video = models.BooleanField(default=False)
@@ -37,7 +39,7 @@ class Registration(models.Model):
         return f"{self.email} — {ROLE_LABEL.get(self.role, self.role)} ({self.competition_id})"
 
     PROFILE_FIELDS = ["email", "last_name", "first_name", "country", "city",
-                      "club", "position", "company", "about", "telegram", "vk"]
+                      "club", "position", "company", "about", "telegram", "vk", "middle_name", "phone"]
 
     def to_data(self) -> RegistrationData:
         return RegistrationData(
@@ -91,6 +93,7 @@ class USNAvailabilitySlot(models.Model):
 class USNParticipant(models.Model):
     external_id = models.PositiveBigIntegerField(unique=True)
     email = models.EmailField(unique=True)
+    profile = models.JSONField(default=dict, blank=True)
 
 
 class JudgeRating(models.Model):
@@ -106,3 +109,7 @@ class SavedSchedule(models.Model):
     assignments = models.JSONField()
     reserves = models.JSONField()
     approved = models.BooleanField(default=False)
+    responses = models.JSONField(default=dict, blank=True)
+    reminders = models.JSONField(default=dict, blank=True)
+    manual_main = models.JSONField(default=dict, blank=True)
+    manual_reserves = models.JSONField(default=dict, blank=True)

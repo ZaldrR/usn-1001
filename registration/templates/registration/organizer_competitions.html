@@ -1,0 +1,23 @@
+{% extends "registration/base.html" %}
+{% block layout %}
+<header class="platform-header">
+  <div class="platform-bar">
+    <a class="platform-brand" href="{% url 'organizer_competitions' %}">{% include "registration/brand_mark.html" %}<span><strong>USN • Организатор</strong><small>Управление турнирами</small></span></a>
+    <form class="organizer-entry" method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Выйти</button></form>
+  </div>
+</header>
+<main class="app">
+  <div class="page-heading"><h1>Соревнования</h1><p>Выберите соревнование для работы с заявками и судейскими составами.</p></div>
+  <div class="events">
+    {% for item in items %}
+      <article class="card tournament-card">
+        <div class="tournament-format"><span>{{ item.format }}</span><span class="application-status {% if item.registration_open %}status-approved{% endif %}">{% if item.registration_open %}Регистрация открыта{% else %}Регистрация закрыта{% endif %}</span></div>
+        <h2>{{ item.c.title }}</h2>
+        <p>{{ item.c.starts_at|date:"d.m.Y" }}{% if item.c.starts_at.date != item.c.ends_at.date %}–{{ item.c.ends_at|date:"d.m.Y" }}{% endif %}</p>
+        <dl class="competition-facts"><div><dt>Всего заявок</dt><dd>{{ item.totals.total|default:0 }}</dd></div><div><dt>На проверке</dt><dd>{{ item.totals.pending|default:0 }}</dd></div><div><dt>Одобрено</dt><dd>{{ item.totals.approved|default:0 }}</dd></div></dl>
+        <div class="tournament-footer"><a class="btn primary" href="{% url 'organizer' %}?competition={{ item.c.id|urlencode }}">Открыть соревнование <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a></div>
+      </article>
+    {% empty %}<p>Соревнования пока отсутствуют.</p>{% endfor %}
+  </div>
+</main>
+{% endblock %}

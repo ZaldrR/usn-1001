@@ -1,0 +1,42 @@
+{% extends "registration/base.html" %}
+{% block content %}
+<div class="competition-detail">
+  <a class="back-link" href="{% url 'competition_list' %}"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Все соревнования</a>
+  <section class="card competition-hero">
+    <div class="detail-toolbar">
+      <div class="detail-meta">Формат: {{ format|default:c.format }} · {% if roles %}<strong class="ok">Регистрация открыта</strong>{% else %}Регистрация закрыта{% endif %}</div>
+      {% if roles %}<a class="btn primary" href="{% url 'register' c.id %}">Подать заявку на участие <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>{% endif %}
+    </div>
+    <h1>{{ c.title }}</h1>
+    {% if config_error %}<p class="error">Ошибка конфигурации: {{ config_error }}</p>{% endif %}
+    <dl class="competition-facts">
+      <div><dt>Даты проведения</dt><dd>{{ c.starts_at|date:"d.m.Y" }}{% if c.starts_at.date != c.ends_at.date %}–{{ c.ends_at|date:"d.m.Y" }}{% endif %}</dd></div>
+      <div><dt>Время поединков</dt><dd class="time-value">{{ c.starts_at|date:"H:i" }}–{{ c.ends_at|date:"H:i" }} UTC</dd></div>
+      <div><dt>Дедлайн подачи заявок</dt><dd>{{ registration_deadline|date:"d.m.Y H:i"|default:"—" }}{% if registration_deadline %} UTC{% endif %}</dd></div>
+    </dl>
+  </section>
+  {% for application in applications %}
+    <section class="detail-toolbar card application-banner">
+      <div><h2>Ваша заявка на это соревнование</h2><p>{{ application.get_role_display }} · {{ application.get_status_display }}</p></div>
+      <a class="btn" href="{% url 'application_detail' application.pk %}">Перейти к моей заявке</a>
+    </section>
+  {% endfor %}
+  {% if roles %}
+    <section aria-labelledby="available-roles">
+      <div class="detail-toolbar role-heading">
+        <div><h2 id="available-roles">Доступные роли на турнире</h2><p>Выбор роли выполняется на первом шаге регистрации.</p></div>
+        <a class="btn primary" href="{% url 'register' c.id %}">Начать регистрацию</a>
+      </div>
+      <div class="detail-role-grid">
+        {% for role in roles %}
+          <article class="card role-card">
+            <span class="role-symbol material-symbols-outlined" aria-hidden="true">{{ role.icon }}</span>
+            <h3>{{ role.label }}</h3>
+            <p>{{ role.description }}</p>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

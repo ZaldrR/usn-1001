@@ -1,10 +1,35 @@
 {% extends "registration/base.html" %}
 {% block content %}
-<h1>Мои заявки</h1><p>После отправки изменить заявку нельзя. До или после одобрения её можно отменить. Повторная подача той же заявки пока недоступна.</p>{% if use_mocks %}<p>Здесь видны тестовые заявки из текущей сессии браузера.</p>{% endif %}
-{% for application in applications %}
-<article class="card"><p>{{ application.title }} · {{ application.get_role_display }} · {{ application.get_status_display }}</p>
-{% if application.status == "pending" or application.status == "approved" %}
-<form method="post" action="{% url 'cancel_application' application.pk %}">{% csrf_token %}<button>Отменить заявку</button></form>
+<div class="page-heading toolbar">
+  <div>
+    <h1>Мои заявки</h1>
+    <p>Все ваши отправленные заявки на участие в соревнованиях USN.</p>
+  </div>
+  {% if applications %}<a class="btn" href="{% url 'competition_list' %}">Посмотреть соревнования</a>{% endif %}
+</div>
+{% if applications %}
+<p class="hint">Заявку на рассмотрении можно изменить или отозвать.</p>
 {% endif %}
-</article>{% empty %}<p>Заявок пока нет.</p>{% endfor %}
+{% for application in applications %}
+<article class="card sent-application">
+  <div>
+    <span class="application-status status-{{ application.status }}">{{ application.get_status_display }}</span>
+    <span class="hint">Роль: <strong>{{ application.get_role_display }}</strong> · Подана {{ application.created_at|date:"d.m.Y H:i" }} UTC</span>
+    <h2>{{ application.title }}</h2>
+  </div>
+  <a class="btn" href="{% url 'application_detail' application.pk %}">Открыть заявку <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+  {% if application.status == "pending" %}
+  <form method="post" action="{% url 'cancel_application' application.pk %}">
+    {% csrf_token %}<button type="submit">Отменить заявку</button>
+  </form>
+  {% endif %}
+</article>
+{% empty %}
+<section class="card applications-empty">
+  <span class="application-icon material-symbols-outlined" aria-hidden="true">assignment</span>
+  <h2>У вас пока нет заявок</h2>
+  <p>Выберите соревнование в каталоге, чтобы подать заявку на участие.</p>
+  <a class="btn primary" href="{% url 'competition_list' %}">Посмотреть соревнования</a>
+</section>
+{% endfor %}
 {% endblock %}
